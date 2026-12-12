@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in · Sunfield Energy Co-op</title>
+  <meta name="description" content="Renewable energy operations console — CMPE 344 database project demo.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f2a23'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23d99a63' stroke-width='1.5'/%3E%3Cpath d='M16 4v4M16 24v4M4 16h4M24 16h4' stroke='%23d99a63' stroke-width='1.3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-aside" aria-label="About this console">
+      <header class="login-brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="5.8" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <circle cx="16" cy="16" r="1.8" fill="currentColor"/>
+          <path d="M16 2.5v4M16 25.5v4M2.5 16h4M25.5 16h4M6.5 6.5l2.9 2.9M22.6 22.6l2.9 2.9M25.5 6.5l-2.9 2.9M9.4 22.6l-2.9 2.9" fill="none" stroke="currentColor" stroke-width="1"/>
+        </svg>
+        <span><strong>Sunfield</strong><small>Energy Co-op · operations</small></span>
+      </header>
+
+      <div class="login-aside__body">
+        <p class="eyebrow">CMPE 344 / database demo</p>
+        <h1>Operations<br>console</h1>
+        <p class="login-aside__intro">Readings, maintenance, alerts and billing for six sites across Cyprus.
+          The same eight tables you see here are the ones behind every screen.</p>
+
+        <figure class="login-chart">
+          <figcaption><span>Fleet output, last 30 days</span><span class="mono" data-login-mwh>— MWh</span></figcaption>
+          <div data-login-chart aria-hidden="true"></div>
+          <p class="login-chart__note">Daily generated energy · from the seeded reading table</p>
+        </figure>
+
+        <ul class="login-sites" data-login-sites>
+          <li><span class="dot dot--ok"></span>Kyrenia Ridge Solar <span class="mono">35.3364, 33.3192</span></li>
+          <li><span class="dot dot--warn"></span>Famagusta Wind Cluster <span class="mono">35.1254, 33.9415</span></li>
+          <li><span class="dot dot--ok"></span>Larnaca Salt Lake Solar <span class="mono">34.9037, 33.6228</span></li>
+        </ul>
+      </div>
+
+      <footer class="login-aside__foot">
+        <span>Sunfield Energy Co-op</span>
+        <span class="mono" data-storage-badge>SEEDED DATASET · CONNECTING…</span>
+      </footer>
+    </section>
+
+    <section class="login-panel">
+      <div class="login-panel__inner">
+        <p class="eyebrow">Sign in</p>
+        <h2>Open the console</h2>
+        <p class="login-panel__lede">Use an account from the demo dataset. Passwords are checked against the
+          <span class="mono">password_hash</span> stored in <span class="mono">users</span>.</p>
+
+        <form id="login-form" class="login-form" novalidate>
+          <p class="form-alert" data-login-error role="alert" hidden></p>
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <p class="field__error" data-error-for="username" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <p class="field__error" data-error-for="password" role="alert"></p>
+          </div>
+          <button class="btn btn--primary btn--block" type="submit" data-login-submit>Sign in</button>
+        </form>
+
+        <section class="demo-accounts" aria-labelledby="demo-heading">
+          <div class="demo-accounts__head">
+            <h3 id="demo-heading">Demo accounts</h3>
+            <span>one per group</span>
+          </div>
+          <p class="demo-accounts__hint">Click a row to fill the form. Other seeded users share the group password.</p>
+          <button type="button" class="demo-account" data-demo-user="apetrou" data-demo-pass="sun-admin">
+            <span><strong>Administrator</strong><span>Andreas Petrou · apetrou</span></span>
+            <span class="mono">sun-admin</span>
+          </button>
+          <button type="button" class="demo-account" data-demo-user="mkyriakou" data-demo-pass="sun-tech">
+            <span><strong>Technician</strong><span>Marinos Kyriakou · mkyriakou</span></span>
+            <span class="mono">sun-tech</span>
+          </button>
+          <button type="button" class="demo-account" data-demo-user="marslan" data-demo-pass="sun-cust">
+            <span><strong>Customer</strong><span>Melis Arslan · marslan</span></span>
+            <span class="mono">sun-cust</span>
+          </button>
+        </section>
+
+        <p class="login-panel__foot" data-storage-note>Demo only. No real accounts or energy data.
+          Edits stay in this browser’s <span class="mono">localStorage</span> until Supabase is configured.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/seed.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var form = document.getElementById('login-form');
+      var error = form.querySelector('[data-login-error]');
+      var username = document.getElementById('username');
+      var password = document.getElementById('password');
+      var submit = form.querySelector('[data-login-submit]');
+      var badge = document.querySelector('[data-storage-badge]');
+      var storageNote = document.querySelector('[data-storage-note]');
+
+      submit.disabled = true;
+      submit.textContent = 'Connecting…';
+
+      function clearErrors() {
+        error.hidden = true;
+        error.textContent = '';
+        Array.prototype.forEach.call(form.querySelectorAll('.field__error'), function (el) {
+          el.textContent = '';
+          el.classList.remove('is-visible');
+        });
+        Array.prototype.forEach.call(form.querySelectorAll('input'), function (el) {
+          el.classList.remove('is-invalid');
+          el.removeAttribute('aria-invalid');
+        });
+      }
+
+      function showError(message, field) {
+        error.hidden = false;
+        error.textContent = message;
+        if (field) {
+          field.classList.add('is-invalid');
+          field.setAttribute('aria-invalid', 'true');
+          field.focus();
+        }
+      }
+
+      function applyStorageStatus(status) {
+        if (status.mode === 'supabase') {
+          badge.textContent = 'SUPABASE DATASET';
+          storageNote.innerHTML = 'Demo only. The shared dataset is stored in Supabase; edits are visible to everyone using this project.';
+        } else if (status.error) {
+          badge.textContent = 'LOCAL FALLBACK';
+          storageNote.innerHTML = 'Supabase could not be reached, so edits stay in this browser’s <span class="mono">localStorage</span>.';
+        } else {
+          badge.textContent = 'LOCAL DEMO DATA';
+          storageNote.innerHTML = 'Demo only. No Supabase credentials configured, so edits stay in this browser’s <span class="mono">localStorage</span>.';
+        }
+      }
+
+      function buildChart() {
+        try {
+          var readings = window.DB.getAll('energy_reading');
+          var byDay = {};
+          readings.forEach(function (reading) {
+            var day = String(reading.reading_time).slice(0, 10);
+            byDay[day] = (byDay[day] || 0) + Number(reading.generated_kwh);
+          });
+          var days = Object.keys(byDay).sort();
+          var values = days.map(function (day) { return byDay[day]; });
+          var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+          document.querySelector('[data-login-mwh]').textContent =
+            new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(total / 1000) + ' MWh';
+          var max = Math.max.apply(null, values) || 1;
+          var bars = values.map(function (value, index) {
+            var h = Math.max(2, (value / max) * 82);
+            return '<span style="height:' + h.toFixed(1) + 'px;animation-delay:' + (index * 12) + 'ms"></span>';
+          }).join('');
+          document.querySelector('[data-login-chart]').innerHTML = '<div class="login-bars">' + bars + '</div>';
+        } catch (err) {
+          console.warn('Login chart unavailable', err);
+        }
+      }
+
+      function start(status) {
+        applyStorageStatus(status);
+        submit.disabled = false;
+        submit.textContent = 'Sign in';
+
+        // Already signed in? Go straight to the shell.
+        if (window.Auth.current()) {
+          window.location.replace('app.html#/overview');
+          return;
+        }
+
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          clearErrors();
+          var u = username.value.trim();
+          var p = password.value;
+          if (!u) { showError('Enter your username.', username); return; }
+          if (!p) { showError('Enter your password.', password); return; }
+          var result = window.Auth.login(u, p);
+          if (result.error) { showError(result.error, password); return; }
+          window.location.href = 'app.html#/overview';
+        });
+
+        Array.prototype.forEach.call(document.querySelectorAll('[data-demo-user]'), function (button) {
+          button.addEventListener('click', function () {
+            username.value = button.getAttribute('data-demo-user');
+            password.value = button.getAttribute('data-demo-pass');
+            clearErrors();
+            username.focus();
+          });
+        });
+
+        buildChart();
+      }
+
+      window.DB.init().then(start).catch(function (err) {
+        console.error('Data layer failed to initialise; using the local cache.', err);
+        start(window.DB.status());
+      });
+    })();
+  </script>
+</body>
+</html>

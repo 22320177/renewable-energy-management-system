@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Operations console · Sunfield</title>
+  <meta name="description" content="Renewable energy operations console — readings, sites, maintenance, alerts and billing.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4eee2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23b45f24' stroke-width='1.5'/%3E%3Cpath d='M16 4v4M16 24v4M4 16h4M24 16h4' stroke='%23b45f24' stroke-width='1.3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="app-page">
+  <a class="skip-link" href="#view">Skip to content</a>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#/overview">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="5.8" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <circle cx="16" cy="16" r="1.8" fill="currentColor"/>
+          <path d="M16 2.5v4M16 25.5v4M2.5 16h4M25.5 16h4M6.5 6.5l2.9 2.9M22.6 22.6l2.9 2.9M25.5 6.5l-2.9 2.9M9.4 22.6l-2.9 2.9" fill="none" stroke="currentColor" stroke-width="1"/>
+        </svg>
+        <span class="brand__text"><strong>Sunfield</strong><small>Energy Co-op</small></span>
+      </a>
+
+      <nav class="side-nav" aria-label="Main">
+        <div class="nav-group">
+          <p class="nav-group__label">Operations</p>
+          <a class="nav-item" data-page="overview" href="#/overview"><span class="nav-item__num">01</span>Overview</a>
+          <a class="nav-item" data-page="sites" href="#/sites"><span class="nav-item__num">02</span>Sites</a>
+          <a class="nav-item" data-page="units" href="#/units"><span class="nav-item__num">03</span>Generation units</a>
+          <a class="nav-item" data-page="readings" href="#/readings"><span class="nav-item__num">04</span>Readings</a>
+          <a class="nav-item" data-page="maintenance" href="#/maintenance"><span class="nav-item__num">05</span>Maintenance</a>
+          <a class="nav-item" data-page="alerts" href="#/alerts"><span class="nav-item__num">06</span>Alerts</a>
+        </div>
+        <div class="nav-group">
+          <p class="nav-group__label">Accounts</p>
+          <a class="nav-item" data-page="billing" href="#/billing"><span class="nav-item__num">07</span>Billing</a>
+        </div>
+        <div class="nav-group">
+          <p class="nav-group__label">Reference</p>
+          <a class="nav-item" data-page="admin" href="#/admin"><span class="nav-item__num">08</span>Users &amp; groups</a>
+          <a class="nav-item" data-page="schema" href="#/schema"><span class="nav-item__num">09</span>Schema</a>
+        </div>
+      </nav>
+
+      <div class="side-foot">
+        <div class="side-user">
+          <span class="side-user__monogram" data-user-initials aria-hidden="true">—</span>
+          <div class="side-user__text">
+            <strong data-user-name>Loading…</strong>
+            <span data-user-role>—</span>
+          </div>
+        </div>
+        <div class="side-actions">
+          <button type="button" class="text-btn" data-reset>Reset demo data</button>
+          <button type="button" class="text-btn" data-signout>Sign out</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <div class="topline">
+        <div class="topline__left">
+          <span class="topline__mark">SF</span>
+          <span>Operations console</span>
+          <span class="topline__sep" aria-hidden="true">/</span>
+          <span class="topline__muted">CMPE 344 database demo</span>
+        </div>
+        <div class="topline__right">
+          <span class="topline__demo" data-connection><span class="dot dot--ok"></span>Connecting…</span>
+          <span class="topline__date" data-today>—</span>
+        </div>
+      </div>
+
+      <main id="view" class="main" tabindex="-1"></main>
+
+      <footer class="site-footer">
+        <p>Last data update <time data-last-updated>—</time> · <span data-storage-label>Demo dataset</span> · 8 tables</p>
+        <p class="mono">Sunfield Energy Co-op · CMPE 344</p>
+      </footer>
+    </div>
+  </div>
+
+  <script src="js/supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/seed.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/pages/overview.js"></script>
+  <script src="js/pages/sites.js"></script>
+  <script src="js/pages/units.js"></script>
+  <script src="js/pages/readings.js"></script>
+  <script src="js/pages/maintenance.js"></script>
+  <script src="js/pages/alerts.js"></script>
+  <script src="js/pages/billing.js"></script>
+  <script src="js/pages/admin.js"></script>
+  <script src="js/pages/schema.js"></script>
+  <script src="js/router.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      function setConnection(status) {
+        var target = document.querySelector('[data-connection]');
+        var label = document.querySelector('[data-storage-label]');
+        if (status.mode === 'supabase') {
+          target.innerHTML = '<span class="dot dot--ok"></span>Supabase · live';
+          target.title = 'Reads and writes are stored in Supabase.';
+          label.textContent = 'Supabase data';
+        } else if (status.error) {
+          target.innerHTML = '<span class="dot dot--warn"></span>Local fallback';
+          target.title = status.error;
+          label.textContent = 'Local fallback';
+          window.UI.toast('Supabase unavailable. Using local demo data.', 'warn');
+        } else {
+          target.innerHTML = '<span class="dot dot--ok"></span>Local demo';
+          target.title = 'No Supabase credentials found in js/supabase-config.js.';
+          label.textContent = 'Local demo data';
+        }
+      }
+
+      function start(status) {
+        var user = window.Auth.current();
+        if (!user) {
+          window.location.replace('index.html');
+          return;
+        }
+
+        setConnection(status || window.DB.status());
+
+        var group = window.Auth.group();
+        document.querySelector('[data-user-name]').textContent = user.first_name + ' ' + user.last_name;
+        document.querySelector('[data-user-role]').textContent =
+          window.Auth.roleLabel() + (group ? ' · ' + group.group_name : '');
+        document.querySelector('[data-user-initials]').textContent =
+          (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase();
+        document.querySelector('[data-today]').textContent = new Intl.DateTimeFormat('en-GB', {
+          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        }).format(new Date());
+
+        document.querySelector('[data-signout]').addEventListener('click', function () {
+          window.Auth.logout();
+          window.location.href = 'index.html';
+        });
+
+        document.querySelector('[data-reset]').addEventListener('click', function () {
+          var remote = window.DB.status().mode === 'supabase';
+          window.UI.confirm({
+            eyebrow: 'Demo data',
+            title: 'Reset everything to the seed data?',
+            message: 'Every edit, added reading, deleted bill and resolved alert in the ' +
+              (remote ? 'shared Supabase dataset' : 'local demo dataset') + ' will be replaced by the original seed.',
+            detail: 'Your login stays active. The seed data is rebuilt from js/seed.js' +
+              (remote ? ' and written back to Supabase.' : '.'),
+            confirmLabel: 'Reset demo data', danger: true
+          }).then(function (yes) {
+            if (!yes) return;
+            window.DB.reset().then(function () {
+              window.UI.toast('Demo data reset to the original seed.');
+              window.Router.navigate('#/overview');
+              window.Router.refresh();
+            }).catch(function (err) {
+              console.error('Reset failed', err);
+              window.UI.toast('Reset failed: ' + (err.message || err), 'warn');
+            });
+          });
+        });
+      }
+
+      window.DB.init().then(start).catch(function (err) {
+        console.error('Data layer failed to initialise; using the local cache.', err);
+        start(window.DB.status());
+      });
+    })();
+  </script>
+</body>
+</html>
