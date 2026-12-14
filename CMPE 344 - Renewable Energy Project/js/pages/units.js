@@ -300,7 +300,9 @@
         '</table></div>' +
       '</section>' +
       '<section class="panel">' +
-        '<div class="panel__head"><div><p class="eyebrow">Signals</p><h2>Alerts</h2></div><a class="text-link" href="#/alerts">All alerts</a></div>' +
+        '<div class="panel__head"><div><p class="eyebrow">Signals</p><h2>Alerts</h2></div><div class="panel__actions">' +
+          (Auth.canWrite('alerts') && openAlerts.length ? '<button type="button" class="btn btn--sm" id="resolve-unit-alerts">Resolve all open alerts</button>' : '') +
+          '<a class="text-link" href="#/alerts">All alerts</a></div></div>' +
         (alerts.length ? '<ul class="attention-list attention-list--flat">' + alerts.map(function (alert) {
           return '<li><span class="attention-list__top">' + UI.severityMark(alert.severity) +
             '<span class="attention-list__time mono">' + UI.fmtDateTime(alert.triggered_at) + '</span></span>' +
@@ -341,6 +343,25 @@
     });
     var del = root.querySelector('#delete-unit');
     if (del) del.addEventListener('click', function () { deleteUnit(unit); });
+    var resolveAll = root.querySelector('#resolve-unit-alerts');
+    if (resolveAll) resolveAll.addEventListener('click', function () {
+      UI.confirm({
+        eyebrow: 'Resolve alerts',
+        title: 'Resolve all open alerts on ' + unit.serial_number + '?',
+        message: UI.plural(openAlerts.length, 'open alert') + ' will be marked resolved.',
+        detail: 'This calls the database function fn_resolve_unit_alerts(' + unit.unit_id + ').',
+        confirmLabel: 'Resolve all'
+      }).then(function (yes) {
+        if (!yes) return;
+        resolveAll.disabled = true;
+        UI.run(DB.rpc('fn_resolve_unit_alerts', { p_unit_id: unit.unit_id }).then(function (count) {
+          return DB.reloadTable('system_alert').then(function () { return count; });
+        }), null, null, function (count) {
+          UI.toast(UI.plural(count, 'alert') + ' resolved by fn_resolve_unit_alerts.');
+          window.Router.refresh();
+        }).then(function () { resolveAll.disabled = false; });
+      });
+    });
   }
 
   window.Pages.units = {

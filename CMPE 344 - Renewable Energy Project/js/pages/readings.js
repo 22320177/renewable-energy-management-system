@@ -93,12 +93,21 @@
         exported_kwh: exported,
         temperature_c: temperature
       };
+      var alertsBefore = DB.getAll('system_alert').length;
+      var newAlerts = 0;
       UI.save(modal, form, function () {
-        return editing
-          ? DB.update('energy_reading', DB.keyOf('energy_reading', reading), payload)
-          : DB.insert('energy_reading', payload);
+        if (editing) return DB.update('energy_reading', DB.keyOf('energy_reading', reading), payload);
+        return DB.insert('energy_reading', payload).then(function (saved) {
+          return DB.reloadTable('system_alert').then(function () {
+            newAlerts = DB.getAll('system_alert').length - alertsBefore;
+            return saved;
+          });
+        });
       }, function () {
         UI.toast(editing ? 'Reading updated.' : 'Reading added.');
+        if (newAlerts > 0) {
+          UI.toast('The database created ' + UI.plural(newAlerts, 'alert') + ' for this reading (trigger).', 'warn');
+        }
         state.unitId = payload.unit_id;
         state.from = payload.reading_time.slice(0, 10);
         state.to = payload.reading_time.slice(0, 10);

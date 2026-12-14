@@ -187,7 +187,8 @@
       title: 'Billing',
       description: UI.plural(bills.length, 'bill') + ' on file · ' + UI.money(outstanding) + ' outstanding · ' +
         overdue.length + ' overdue',
-      actions: Auth.canWrite('billing') ? '<button type="button" class="btn btn--primary" id="new-bill">New bill</button>' : ''
+      actions: Auth.canWrite('billing') ? '<button type="button" class="btn" id="mark-overdue">Mark overdue bills</button>' +
+        '<button type="button" class="btn btn--primary" id="new-bill">New bill</button>' : ''
     });
 
     html += '<div class="stat-band stat-band--billing">' +
@@ -247,6 +248,27 @@
     statusFilter.addEventListener('change', apply);
     if (state.month !== 'all' || state.status !== 'all') apply();
 
+    var overdueBtn = root.querySelector('#mark-overdue');
+    if (overdueBtn) overdueBtn.addEventListener('click', function () {
+      var today = UI.todayISO();
+      UI.confirm({
+        eyebrow: 'Billing',
+        title: 'Mark old unpaid bills as overdue?',
+        message: 'Every Unpaid or Partially Paid bill whose billing month ended more than a month before ' + UI.fmtDate(today) + ' becomes Overdue.',
+        detail: 'This calls the database procedure pr_mark_overdue_bills through fn_mark_overdue_bills(\'' + today + '\').',
+        confirmLabel: 'Mark overdue'
+      }).then(function (yes) {
+        if (!yes) return;
+        overdueBtn.disabled = true;
+        UI.run(DB.rpc('fn_mark_overdue_bills', { p_as_of: today }).then(function (count) {
+          return DB.reloadTable('energy_bill').then(function () { return count; });
+        }), null, null, function (count) {
+          UI.toast(count ? UI.plural(count, 'bill') + ' marked Overdue by pr_mark_overdue_bills.' : 'No bills needed to be marked Overdue.');
+          window.Router.refresh();
+        }).then(function () { overdueBtn.disabled = false; });
+      });
+    });
+
     var newBtn = root.querySelector('#new-bill');
     if (newBtn) newBtn.addEventListener('click', function () { openForm(null); });
     Array.prototype.forEach.call(root.querySelectorAll('[data-edit-bill]'), function (button) {
@@ -293,7 +315,7 @@
             '<circle cx="17" cy="17" r="2" fill="currentColor"/>' +
             '<path d="M17 2v5M17 27v5M2 17h5M27 17h5M6.4 6.4l3.5 3.5M24.1 24.1l3.5 3.5M27.6 6.4l-3.5 3.5M9.9 24.1l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.1"/>' +
           '</svg>' +
-          '<div><p class="invoice__company">Sunfield Energy Co-op</p>' +
+          '<div><p class="invoice__company">Renewable Energy Management System</p>' +
             '<p class="invoice__tiny">Renewable Energy Management System<br>CMPE 344 course project</p></div>' +
         '</div>' +
         '<div class="invoice__identity"><p class="eyebrow">Invoice</p><h2>#' + String(bill.bill_id).padStart(4, '0') + '</h2>' +

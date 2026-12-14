@@ -134,7 +134,13 @@
     var message = err.message || String(err);
     var constraint = (message.match(/constraint "([^"]+)"/) || [])[1];
     var text;
-    if (code === '23505') {
+    if (code === 'P0001') {
+      return message;
+    } else if (code === 'PGRST202' || /Could not find the function|function .* does not exist/i.test(message)) {
+      return 'This needs a database function that has not been created yet (backend part).';
+    } else if (code === 'PGRST205' || code === '42P01' || /Could not find the table|relation .* does not exist/i.test(message)) {
+      return 'This report view has not been created yet (backend part).';
+    } else if (code === '23505') {
       text = 'That value already exists, and the database requires it to be unique';
     } else if (code === '23503') {
       text = /update or delete/.test(message)
@@ -259,6 +265,26 @@
     },
 
     loadedAt: function () { return loadedAt; },
+
+    reloadTable: function (tableName) {
+      return selectAll(tableName).then(function (rows) {
+        tables[tableName] = rows.map(function (row) { return fromDb(tableName, row); });
+      }).catch(fail);
+    },
+
+    rpc: function (name, args) {
+      return client.rpc(name, args || {}).then(function (result) {
+        if (result.error) fail(result.error);
+        return result.data;
+      });
+    },
+
+    fetchView: function (name) {
+      return client.from(name).select('*').then(function (result) {
+        if (result.error) fail(result.error);
+        return result.data || [];
+      });
+    },
 
     getAll: function (tableName) { return clone(table(tableName)); },
 
