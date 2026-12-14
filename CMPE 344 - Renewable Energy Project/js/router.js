@@ -1,4 +1,3 @@
-/* router.js — hash routing and the JavaScript-side access guard. */
 (function () {
   'use strict';
 
@@ -75,23 +74,21 @@
     if (!page) {
       renderNotice('Page not found', 'That page does not exist in this console.',
         '<a class="btn" href="#/overview">Back to overview</a>');
-      document.title = 'Not found · Sunfield';
+      document.title = 'Not found · Renewable Energy';
       return;
     }
 
-    // JS guard: the nav is hidden for inaccessible pages, and the route is
-    // also blocked here so a typed URL cannot bypass the access matrix.
     if (!window.Auth.canAccess(route.page)) {
       renderNotice('You do not have access to this page',
         'Your group, ' + window.Auth.roleLabel().toLowerCase() + ', is not permitted to open ' +
         (TITLES[route.page] || route.page) + '. Try one of the pages in the sidebar.',
         '<a class="btn" href="#/overview">Back to overview</a>');
       setActiveNav('');
-      document.title = 'Access denied · Sunfield';
+      document.title = 'Access denied · Renewable Energy';
       return;
     }
 
-    document.title = (TITLES[route.page] || 'Console') + ' · Sunfield';
+    document.title = (TITLES[route.page] || 'Console') + ' · Renewable Energy';
     setActiveNav(route.page);
 
     try {
@@ -100,12 +97,12 @@
       page.render(mount, { id: route.id, query: route.query, page: route.page });
     } catch (err) {
       console.error(err);
-      renderNotice('This page could not be drawn', 'An unexpected error stopped the page. The demo data has not been changed.',
+      renderNotice('This page could not be drawn', 'An unexpected error stopped the page. Nothing was changed in the database.',
         '<button type="button" class="btn" onclick="location.reload()">Reload</button>');
     }
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-last-updated]'), function (el) {
-      el.textContent = window.UI.fmtDateTime(window.DB.meta().updatedAt);
+      el.textContent = window.UI.fmtDateTime(window.DB.loadedAt());
     });
     window.scrollTo(0, 0);
   }
@@ -130,11 +127,8 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
-    // Wait for the Supabase/local cache to load before the first route renders.
-    window.DB.init().then(function () {
-      window.Router.start();
-    }).catch(function (err) {
-      console.error('Data layer failed to initialise; starting with local cache.', err);
+    window.DB.init().then(function (status) {
+      if (!status.connected) { window.location.replace('index.html'); return; }
       window.Router.start();
     });
   });

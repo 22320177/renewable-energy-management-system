@@ -58,7 +58,7 @@
           </div>
         </div>
         <div class="side-actions">
-          <button type="button" class="text-btn" data-reset>Reset demo data</button>
+          <button type="button" class="text-btn" data-reload>Reload data</button>
           <button type="button" class="text-btn" data-signout>Sign out</button>
         </div>
       </div>
@@ -70,7 +70,7 @@
           <span class="topline__mark">SF</span>
           <span>Operations console</span>
           <span class="topline__sep" aria-hidden="true">/</span>
-          <span class="topline__muted">CMPE 344 database demo</span>
+          <span class="topline__muted">CMPE 344 database project</span>
         </div>
         <div class="topline__right">
           <span class="topline__demo" data-connection><span class="dot dot--ok"></span>Connecting…</span>
@@ -81,7 +81,7 @@
       <main id="view" class="main" tabindex="-1"></main>
 
       <footer class="site-footer">
-        <p>Last data update <time data-last-updated>—</time> · <span data-storage-label>Demo dataset</span> · 8 tables</p>
+        <p>Loaded from the database <time data-last-updated>—</time> · <span data-storage-label>Supabase database</span> · 8 tables</p>
         <p class="mono">Sunfield Energy Co-op · CMPE 344</p>
       </footer>
     </div>
@@ -89,7 +89,7 @@
 
   <script src="js/supabase-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/seed.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
   <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/ui.js"></script>
@@ -108,23 +108,12 @@
     (function () {
       'use strict';
 
-      function setConnection(status) {
+      function setConnection() {
         var target = document.querySelector('[data-connection]');
         var label = document.querySelector('[data-storage-label]');
-        if (status.mode === 'supabase') {
-          target.innerHTML = '<span class="dot dot--ok"></span>Supabase · live';
-          target.title = 'Reads and writes are stored in Supabase.';
-          label.textContent = 'Supabase data';
-        } else if (status.error) {
-          target.innerHTML = '<span class="dot dot--warn"></span>Local fallback';
-          target.title = status.error;
-          label.textContent = 'Local fallback';
-          window.UI.toast('Supabase unavailable. Using local demo data.', 'warn');
-        } else {
-          target.innerHTML = '<span class="dot dot--ok"></span>Local demo';
-          target.title = 'No Supabase credentials found in js/supabase-config.js.';
-          label.textContent = 'Local demo data';
-        }
+        target.innerHTML = '<span class="dot dot--ok"></span>Supabase · live';
+        target.title = 'Every page reads and writes the Supabase database.';
+        if (label) label.textContent = 'Supabase database';
       }
 
       function start(status) {
@@ -134,12 +123,12 @@
           return;
         }
 
-        setConnection(status || window.DB.status());
+        setConnection();
 
         var group = window.Auth.group();
         document.querySelector('[data-user-name]').textContent = user.first_name + ' ' + user.last_name;
         document.querySelector('[data-user-role]').textContent =
-          window.Auth.roleLabel() + (group ? ' · ' + group.group_name : '');
+          (group ? group.group_name + ' · access level ' + group.access_level : window.Auth.roleLabel());
         document.querySelector('[data-user-initials]').textContent =
           (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase();
         document.querySelector('[data-today]').textContent = new Intl.DateTimeFormat('en-GB', {
@@ -151,33 +140,21 @@
           window.location.href = 'index.html';
         });
 
-        document.querySelector('[data-reset]').addEventListener('click', function () {
-          var remote = window.DB.status().mode === 'supabase';
-          window.UI.confirm({
-            eyebrow: 'Demo data',
-            title: 'Reset everything to the seed data?',
-            message: 'Every edit, added reading, deleted bill and resolved alert in the ' +
-              (remote ? 'shared Supabase dataset' : 'local demo dataset') + ' will be replaced by the original seed.',
-            detail: 'Your login stays active. The seed data is rebuilt from js/seed.js' +
-              (remote ? ' and written back to Supabase.' : '.'),
-            confirmLabel: 'Reset demo data', danger: true
-          }).then(function (yes) {
-            if (!yes) return;
-            window.DB.reset().then(function () {
-              window.UI.toast('Demo data reset to the original seed.');
-              window.Router.navigate('#/overview');
-              window.Router.refresh();
-            }).catch(function (err) {
-              console.error('Reset failed', err);
-              window.UI.toast('Reset failed: ' + (err.message || err), 'warn');
-            });
-          });
+        var reload = document.querySelector('[data-reload]');
+        reload.addEventListener('click', function () {
+          reload.disabled = true;
+          window.DB.reload().then(function () {
+            if (!window.Auth.current()) { window.location.replace('index.html'); return; }
+            window.UI.toast('Data reloaded from the database.');
+            window.Router.refresh();
+          }).catch(function (err) {
+            window.UI.toast(err.message || String(err), 'fault');
+          }).then(function () { reload.disabled = false; });
         });
       }
 
-      window.DB.init().then(start).catch(function (err) {
-        console.error('Data layer failed to initialise; using the local cache.', err);
-        start(window.DB.status());
+      window.DB.init().then(function (status) {
+        if (status.connected) start();
       });
     })();
   </script>

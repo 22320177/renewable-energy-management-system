@@ -1,6 +1,3 @@
-/* components.css — buttons, forms, tables, panels, overlays and small parts. */
-
-/* ---------- buttons ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -55,7 +52,6 @@
 }
 .icon-btn:hover { background: var(--paper-2); color: var(--ink); }
 
-/* ---------- forms ---------- */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -180,7 +176,6 @@
   margin-bottom: 13px;
 }
 
-/* ---------- tables ---------- */
 .table-wrap { width: 100%; overflow-x: auto; }
 table { font-size: 12.5px; }
 .table--ledger { width: 100%; min-width: 620px; }
@@ -224,7 +219,6 @@ table { font-size: 12.5px; }
 .row--resolved { opacity: 0.68; }
 .row--resolved .issue-cell { text-decoration: line-through; text-decoration-color: rgba(31, 42, 35, 0.25); }
 
-/* ---------- tags, dots, keys ---------- */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -314,8 +308,9 @@ table { font-size: 12.5px; }
 .source-tag--solar { background: #f8ead9; border-color: #e4c9a7; color: #754318; }
 .source-tag--wind { background: #e5eeea; border-color: #b9cdc5; color: #34594c; }
 .source-tag--hydro { background: #e4ebee; border-color: #becfd6; color: #35525e; }
+.source-tag--geothermal { background: #f3e3dc; border-color: #dcbcae; color: #6e3524; }
+.source-tag--biomass { background: #ebeedc; border-color: #cbd1ad; color: #4d5626; }
 
-/* ---------- panels ---------- */
 .panel {
   border: 1px solid var(--rule);
   border-radius: 3px;
@@ -368,7 +363,6 @@ table { font-size: 12.5px; }
 .notice__meta { font-family: var(--font-mono); font-size: 9.5px; color: #7c5b52; }
 .notice .btn { flex: 0 0 auto; background: #fff8f3; border-color: #d5b4a8; }
 
-/* ---------- figures and stat lists ---------- */
 .stat-list { width: 100%; }
 .stat-list > div {
   display: flex;
@@ -460,7 +454,6 @@ table { font-size: 12.5px; }
 }
 .range-summary small { font-family: var(--font-mono); font-size: 8.5px; color: var(--ink-muted); margin-left: 4px; }
 
-/* ---------- filter bar ---------- */
 .filterbar {
   display: flex;
   flex-wrap: wrap;
@@ -525,7 +518,6 @@ table { font-size: 12.5px; }
 }
 .quick-ranges a:hover { color: var(--amber-deep); }
 
-/* ---------- lists (attention, bills, sources) ---------- */
 .attention-list li { border-top: 1px solid var(--rule); }
 .attention-list li > a, .attention-list li > div { display: block; padding: 9px 18px; text-decoration: none; }
 .attention-list li > a:hover { background: rgba(180, 95, 36, 0.035); }
@@ -564,7 +556,6 @@ table { font-size: 12.5px; }
 .source-line__bar { height: 5px; background: var(--paper-3); border-radius: 1px; overflow: hidden; }
 .source-line__bar > span { display: block; height: 100%; background: var(--sage); }
 
-/* ---------- empty states ---------- */
 .empty { padding: 25px 18px; text-align: left; }
 .empty__title { font-family: var(--font-display); font-size: 17px; }
 .empty__note { margin-top: 4px; max-width: 60ch; color: var(--ink-muted); font-size: 11.5px; line-height: 1.5; }
@@ -573,7 +564,6 @@ table { font-size: 12.5px; }
 .notice-panel { margin-top: 20px; }
 .notice-panel p { max-width: 70ch; margin-bottom: 14px; color: var(--ink-soft); font-size: 13px; }
 
-/* ---------- overlays ---------- */
 body.has-modal { overflow: hidden; }
 .modal-backdrop {
   position: fixed;

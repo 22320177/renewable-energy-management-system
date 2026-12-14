@@ -1,7 +1,3 @@
-/* pages.css — page-specific composition: login, overview, detail, charts,
-   invoice and the schema reference. Print rules live at the bottom. */
-
-/* ============================== login ============================== */
 .login-page { background: var(--paper); }
 .login-shell {
   display: grid;
@@ -93,6 +89,24 @@
   text-transform: uppercase;
   color: rgba(244, 238, 226, 0.4);
 }
+.login-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 35px;
+  max-width: 520px;
+  border-top: 1px solid rgba(244, 238, 226, 0.16);
+}
+.login-counts div {
+  padding: 14px 0 12px;
+  border-bottom: 1px solid rgba(244, 238, 226, 0.16);
+}
+.login-counts dt {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  opacity: 0.7;
+}
+.login-counts dd { margin-top: 4px; font-size: 26px; color: #e6b98d; }
 .login-sites { margin-top: 24px; max-width: 520px; }
 .login-sites li {
   display: flex;
@@ -178,7 +192,6 @@
 
 @keyframes barGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
-/* ============================== overview ============================== */
 .overview-top {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.85fr);
@@ -277,7 +290,6 @@
 .overview-footer-note { margin-top: 18px; }
 .bills-panel .panel__head { padding-bottom: 8px; }
 
-/* ============================== detail pages ============================== */
 .detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.7fr);
@@ -330,7 +342,6 @@
 .aside-title a { text-decoration: none; }
 .aside-title a:hover { color: var(--amber-deep); }
 
-/* ============================== chart ============================== */
 .chart-panel .panel__head { align-items: flex-start; }
 .chart-host { padding: 3px 14px 0; }
 .chart { width: 100%; }
@@ -400,7 +411,6 @@
 @keyframes chartBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes chartPoint { from { opacity: 0; } to { opacity: 1; } }
 
-/* ============================== billing ============================== */
 .bill-preview {
   margin-top: 17px;
   padding-top: 13px;
@@ -496,7 +506,6 @@
 .invoice__foot .invoice__tiny { margin-top: 4px; font-size: 8.5px; }
 .invoice__lines .tag { height: 16px; }
 
-/* ============================== schema ============================== */
 .schema-legend {
   display: flex;
   flex-wrap: wrap;
@@ -598,7 +607,6 @@
 .derived-list dd { margin: 3px 0 11px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
 .derived-list div:last-child dd { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
 
-/* ============================== responsive pages ============================== */
 @media (max-width: 1180px) {
   .overview-top { grid-template-columns: minmax(0, 1.4fr) minmax(270px, 0.8fr); }
   .overview-split { grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.7fr); }
@@ -657,7 +665,6 @@
   .schema-note { min-width: 90px; }
 }
 
-/* ============================== print ============================== */
 @media print {
   @page { size: A4; margin: 16mm; }
   html, body {

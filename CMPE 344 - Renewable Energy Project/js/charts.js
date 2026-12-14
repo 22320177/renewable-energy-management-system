@@ -1,4 +1,3 @@
-/* charts.js — small hand-built SVG charts. No chart libraries. */
 (function () {
   'use strict';
 

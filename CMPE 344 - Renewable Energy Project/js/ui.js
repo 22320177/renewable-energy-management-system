@@ -1,4 +1,3 @@
-/* ui.js — formatting, shared markup and small interaction helpers. */
 (function () {
   'use strict';
 
@@ -24,31 +23,46 @@
   var twoFmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   var SEVERITY = {
-    critical: { label: 'Critical', order: 0, tone: 'fault' },
-    high: { label: 'High', order: 1, tone: 'warn' },
-    medium: { label: 'Medium', order: 2, tone: 'neutral' },
-    low: { label: 'Low', order: 3, tone: 'ok' }
+    Critical: { label: 'Critical', order: 0, tone: 'fault' },
+    High: { label: 'High', order: 1, tone: 'warn' },
+    Medium: { label: 'Medium', order: 2, tone: 'neutral' },
+    Low: { label: 'Low', order: 3, tone: 'ok' }
   };
 
   var SITE_STATUS = {
-    active: { label: 'Active', tone: 'ok' },
-    degraded: { label: 'Degraded', tone: 'warn' },
-    maintenance: { label: 'Maintenance', tone: 'warn' },
-    offline: { label: 'Offline', tone: 'fault' }
+    'Active': { label: 'Active', tone: 'ok' },
+    'Inactive': { label: 'Inactive', tone: 'idle' },
+    'Under Maintenance': { label: 'Under maintenance', tone: 'warn' },
+    'Decommissioned': { label: 'Decommissioned', tone: 'fault' }
   };
 
   var WORK_STATUS = {
-    scheduled: { label: 'Scheduled', tone: 'neutral' },
-    in_progress: { label: 'In progress', tone: 'warn' },
-    completed: { label: 'Completed', tone: 'ok' },
-    cancelled: { label: 'Cancelled', tone: 'idle' }
+    'Pending': { label: 'Pending', tone: 'neutral' },
+    'In Progress': { label: 'In progress', tone: 'warn' },
+    'Completed': { label: 'Completed', tone: 'ok' },
+    'Cancelled': { label: 'Cancelled', tone: 'idle' }
   };
 
   var PAYMENT_STATUS = {
-    paid: { label: 'Paid', tone: 'ok' },
-    pending: { label: 'Pending', tone: 'warn' },
-    overdue: { label: 'Overdue', tone: 'fault' }
+    'Unpaid': { label: 'Unpaid', tone: 'warn' },
+    'Partially Paid': { label: 'Partially paid', tone: 'warn' },
+    'Overdue': { label: 'Overdue', tone: 'fault' },
+    'Paid': { label: 'Paid', tone: 'ok' }
   };
+
+  var SOURCES = ['Solar', 'Wind', 'Hydro', 'Geothermal', 'Biomass'];
+
+  var ACCESS_LEVELS = {
+    5: 'Administrator — full access',
+    4: 'Technician — operations',
+    3: 'Technician — operations',
+    2: 'Site owner — own sites, read only',
+    1: 'Customer — own bills, read only'
+  };
+
+  function optionsOf(map) {
+    return Object.keys(map).map(function (key) { return { value: key, label: map[key].label }; });
+  }
 
   var UI = {
     esc: esc,
@@ -56,6 +70,13 @@
     siteStatus: SITE_STATUS,
     workStatus: WORK_STATUS,
     paymentStatus: PAYMENT_STATUS,
+    accessLevels: ACCESS_LEVELS,
+    SITE_STATUS_OPTIONS: optionsOf(SITE_STATUS),
+    WORK_STATUS_OPTIONS: optionsOf(WORK_STATUS),
+    PAYMENT_STATUS_OPTIONS: optionsOf(PAYMENT_STATUS),
+    SEVERITY_OPTIONS: optionsOf(SEVERITY),
+    SOURCE_OPTIONS: SOURCES.map(function (s) { return { value: s, label: s }; }),
+    ACCESS_OPTIONS: [5, 4, 3, 2, 1].map(function (n) { return { value: n, label: n + ' · ' + ACCESS_LEVELS[n] }; }),
 
     num: function (value, digits) {
       if (value == null || isNaN(Number(value))) return '—';
@@ -115,6 +136,9 @@
     },
     sourceLabel: function (value) {
       return String(value || '').charAt(0).toUpperCase() + String(value || '').slice(1);
+    },
+    sourceClass: function (value) {
+      return 'source-tag source-tag--' + String(value || '').toLowerCase().replace(/[^a-z]/g, '');
     },
 
     dot: function (tone, label) {
@@ -353,7 +377,7 @@
       window.setTimeout(function () {
         toast.classList.add('is-out');
         window.setTimeout(function () { toast.remove(); }, 180);
-      }, 3600);
+      }, tone === 'fault' ? 8000 : 3600);
     },
 
     setError: function (form, name, message) {
@@ -385,14 +409,68 @@
       });
     },
 
+    formError: function (form, err) {
+      var box = form.querySelector('[data-form-error]');
+      if (!box) {
+        box = document.createElement('p');
+        box.className = 'form-alert';
+        box.setAttribute('data-form-error', '');
+        box.setAttribute('role', 'alert');
+        form.insertBefore(box, form.firstChild);
+      }
+      box.hidden = false;
+      box.textContent = err && err.message ? err.message : String(err);
+      box.scrollIntoView({ block: 'nearest' });
+    },
+
+    busy: function (modal, on, label) {
+      Array.prototype.forEach.call(modal.el.querySelectorAll('button'), function (button) {
+        button.disabled = !!on;
+      });
+      var submit = modal.el.querySelector('button[type="submit"]');
+      if (submit) {
+        if (on) { submit.dataset.label = submit.textContent; submit.textContent = label || 'Saving…'; }
+        else if (submit.dataset.label) submit.textContent = submit.dataset.label;
+      }
+      if (!on) {
+        var box = modal.el.querySelector('[data-form-error]');
+        if (box && !box.textContent) box.hidden = true;
+      }
+    },
+
+    save: function (modal, form, run, onDone) {
+      var box = form.querySelector('[data-form-error]');
+      if (box) { box.textContent = ''; box.hidden = true; }
+      UI.busy(modal, true);
+      return Promise.resolve().then(run).then(function (result) {
+        UI.busy(modal, false);
+        modal.close();
+        if (onDone) onDone(result);
+      }).catch(function (err) {
+        console.error(err);
+        UI.busy(modal, false);
+        UI.formError(form, err);
+      });
+    },
+
+    run: function (promise, success, tone, then) {
+      return promise.then(function (result) {
+        if (success) UI.toast(success, tone);
+        if (then) then(result);
+      }).catch(function (err) {
+        console.error(err);
+        UI.toast(err && err.message ? err.message : String(err), 'fault');
+      });
+    },
+
     focusFirstError: function (form) {
       var invalid = form.querySelector('.is-invalid');
       if (invalid) invalid.focus();
     },
 
     severitySort: function (a, b) {
-      var rank = { critical: 0, high: 1, medium: 2, low: 3 };
-      var diff = (rank[a.severity] == null ? 9 : rank[a.severity]) - (rank[b.severity] == null ? 9 : rank[b.severity]);
+      var rank = function (s) { return SEVERITY[s] ? SEVERITY[s].order : 9; };
+      var diff = rank(a.severity) - rank(b.severity);
       if (diff !== 0) return diff;
       return String(b.triggered_at).localeCompare(String(a.triggered_at));
     }

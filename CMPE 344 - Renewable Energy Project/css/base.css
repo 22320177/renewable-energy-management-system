@@ -1,6 +1,4 @@
-/* base.css — tokens, reset and typography shared by every page. */
 :root {
-  /* Palette */
   --paper: #f4eee2;
   --paper-2: #eee6d6;
   --paper-3: #e5dac7;
@@ -21,7 +19,6 @@
   --focus: #9c511d;
   --shadow: 0 18px 48px rgba(31, 42, 35, 0.18);
 
-  /* Type */
   --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: 'IBM Plex Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, 'Courier New', monospace;
@@ -34,7 +31,6 @@
   --fs-2xl: 32px;
   --fs-3xl: 42px;
 
-  /* Space */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;

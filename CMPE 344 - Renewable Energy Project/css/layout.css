@@ -1,4 +1,3 @@
-/* layout.css — application shell, sidebar, page headers and footer. */
 [hidden] { display: none !important; }
 
 .app-shell {
@@ -246,7 +245,6 @@
 }
 .site-footer time { text-transform: none; letter-spacing: 0; }
 
-/* Responsive shell: laptop first, horizontal nav on narrow screens. */
 @media (max-width: 1120px) {
   :root { --sidebar-w: 206px; }
   .main { padding: 28px 30px 42px; }
