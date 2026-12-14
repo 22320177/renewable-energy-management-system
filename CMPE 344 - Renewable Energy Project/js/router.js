@@ -7,7 +7,7 @@
   var TITLES = {
     overview: 'Overview', sites: 'Sites', units: 'Generation units',
     readings: 'Readings', maintenance: 'Maintenance log', alerts: 'Alerts',
-    billing: 'Billing', admin: 'Users & groups', schema: 'Schema reference'
+    billing: 'Billing', reports: 'Reports', admin: 'Users & groups', schema: 'Schema reference'
   };
 
   function parseHash() {

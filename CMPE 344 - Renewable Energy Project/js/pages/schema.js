@@ -149,7 +149,7 @@
   function render(root) {
     var UI = window.UI;
     var html = UI.pageHead({
-      num: '09',
+      num: '10',
       section: 'Schema',
       title: 'Schema reference',
       description: 'Eight tables from create_tables.sql, one weak entity, three calculated values',

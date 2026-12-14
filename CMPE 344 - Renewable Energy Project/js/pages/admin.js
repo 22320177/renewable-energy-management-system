@@ -83,7 +83,7 @@
           hint: 'Optional. Digits, spaces, + ( ) and -.' }) +
         UI.field({ formId: 'usf', label: editing ? 'New password (optional)' : 'Password', name: 'password', type: 'password',
           required: !editing, wide: true,
-          hint: editing ? 'Leave blank to keep the current password.' : 'Stored as a bcrypt hash, never in plain text.' }) +
+          hint: editing ? 'Leave blank to keep the current password.' : 'At least 6 characters. Stored as a bcrypt hash, never in plain text.' }) +
       '</div></form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
         '<button type="submit" class="btn btn--primary" form="user-form">' + (editing ? 'Save user' : 'Create user') + '</button>'
@@ -203,7 +203,7 @@
   function render(root) {
     var DB = window.DB, UI = window.UI, Auth = window.Auth;
     if (!Auth.isAdmin()) {
-      root.innerHTML = UI.pageHead({ num: '08', section: 'Users & groups', title: 'Administrator only', description: 'This page is restricted to access level 5.' });
+      root.innerHTML = UI.pageHead({ num: '09', section: 'Users & groups', title: 'Administrator only', description: 'This page is restricted to access level 5.' });
       return;
     }
 
@@ -244,7 +244,7 @@
     }).join('');
 
     var html = UI.pageHead({
-      num: '08',
+      num: '09',
       section: 'Users & groups',
       title: 'Users and groups',
       description: UI.plural(users.length, 'user') + ' in ' + UI.plural(groups.length, 'group') +

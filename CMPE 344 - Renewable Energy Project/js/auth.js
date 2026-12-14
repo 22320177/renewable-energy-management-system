@@ -5,8 +5,8 @@
   var BCRYPT_COST = 10;
 
   var PAGES = {
-    admin: ['overview', 'sites', 'units', 'readings', 'maintenance', 'alerts', 'billing', 'admin', 'schema'],
-    technician: ['overview', 'sites', 'units', 'readings', 'maintenance', 'alerts', 'schema'],
+    admin: ['overview', 'sites', 'units', 'readings', 'maintenance', 'alerts', 'billing', 'reports', 'admin', 'schema'],
+    technician: ['overview', 'sites', 'units', 'readings', 'maintenance', 'alerts', 'reports', 'schema'],
     owner: ['overview', 'sites', 'units', 'readings', 'maintenance', 'alerts', 'schema'],
     customer: ['overview', 'billing', 'schema']
   };

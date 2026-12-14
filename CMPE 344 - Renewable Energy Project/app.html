@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Operations console · Sunfield</title>
+  <title>Operations console · Renewable Energy Management System</title>
   <meta name="description" content="Renewable energy operations console — readings, sites, maintenance, alerts and billing.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4eee2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23b45f24' stroke-width='1.5'/%3E%3Cpath d='M16 4v4M16 24v4M4 16h4M24 16h4' stroke='%23b45f24' stroke-width='1.3'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +25,7 @@
           <circle cx="16" cy="16" r="1.8" fill="currentColor"/>
           <path d="M16 2.5v4M16 25.5v4M2.5 16h4M25.5 16h4M6.5 6.5l2.9 2.9M22.6 22.6l2.9 2.9M25.5 6.5l-2.9 2.9M9.4 22.6l-2.9 2.9" fill="none" stroke="currentColor" stroke-width="1"/>
         </svg>
-        <span class="brand__text"><strong>Sunfield</strong><small>Energy Co-op</small></span>
+        <span class="brand__text"><strong>Renewable Energy</strong><small>Management System</small></span>
       </a>
 
       <nav class="side-nav" aria-label="Main">
@@ -44,8 +44,9 @@
         </div>
         <div class="nav-group">
           <p class="nav-group__label">Reference</p>
-          <a class="nav-item" data-page="admin" href="#/admin"><span class="nav-item__num">08</span>Users &amp; groups</a>
-          <a class="nav-item" data-page="schema" href="#/schema"><span class="nav-item__num">09</span>Schema</a>
+          <a class="nav-item" data-page="reports" href="#/reports"><span class="nav-item__num">08</span>Reports</a>
+          <a class="nav-item" data-page="admin" href="#/admin"><span class="nav-item__num">09</span>Users &amp; groups</a>
+          <a class="nav-item" data-page="schema" href="#/schema"><span class="nav-item__num">10</span>Schema</a>
         </div>
       </nav>
 
@@ -67,7 +68,7 @@
     <div class="main-shell">
       <div class="topline">
         <div class="topline__left">
-          <span class="topline__mark">SF</span>
+          <span class="topline__mark">RE</span>
           <span>Operations console</span>
           <span class="topline__sep" aria-hidden="true">/</span>
           <span class="topline__muted">CMPE 344 database project</span>
@@ -82,7 +83,7 @@
 
       <footer class="site-footer">
         <p>Loaded from the database <time data-last-updated>—</time> · <span data-storage-label>Supabase database</span> · 8 tables</p>
-        <p class="mono">Sunfield Energy Co-op · CMPE 344</p>
+        <p class="mono">Renewable Energy Management System · CMPE 344</p>
       </footer>
     </div>
   </div>
@@ -101,6 +102,7 @@
   <script src="js/pages/maintenance.js"></script>
   <script src="js/pages/alerts.js"></script>
   <script src="js/pages/billing.js"></script>
+  <script src="js/pages/reports.js"></script>
   <script src="js/pages/admin.js"></script>
   <script src="js/pages/schema.js"></script>
   <script src="js/router.js"></script>
