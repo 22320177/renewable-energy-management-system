@@ -1,16 +1,10 @@
-/* Alerts — severity ordering, resolve toggle, add/edit. */
 (function () {
   'use strict';
 
   window.Pages = window.Pages || {};
 
   var state = { status: 'all', severity: 'all' };
-  var SEVERITIES = [
-    { value: 'critical', label: 'Critical' },
-    { value: 'high', label: 'High' },
-    { value: 'medium', label: 'Medium' },
-    { value: 'low', label: 'Low' }
-  ];
+  var SEVERITIES = window.UI.SEVERITY_OPTIONS;
 
   function unitOptions(selected) {
     return window.Auth.visibleUnits().map(function (unit) {
@@ -35,8 +29,8 @@
           placeholder: 'Choose the unit that triggered this…',
           hint: 'FK: system_alert.unit_id → generation_unit' }) +
         UI.field({ formId: 'af', label: 'Severity', name: 'severity', type: 'select', required: true,
-          options: SEVERITIES, value: alert ? alert.severity : 'medium' }) +
-        UI.field({ formId: 'af', label: 'Triggered at', name: 'triggered_at', type: 'datetime-local', required: true,
+          options: SEVERITIES, value: alert ? alert.severity : 'Medium' }) +
+        UI.field({ formId: 'af', label: 'Triggered at', name: 'triggered_at', type: 'datetime-local', required: true, step: '1',
           value: alert ? alert.triggered_at : UI.nowLocal() }) +
         UI.field({ formId: 'af', label: 'Message', name: 'alert_message', type: 'textarea', required: true, wide: true,
           rows: 3, value: alert ? alert.alert_message : '', placeholder: 'What happened, in plain language?' }) +
@@ -64,25 +58,23 @@
         unit_id: Number(values.unit_id),
         severity: values.severity,
         alert_message: values.alert_message.trim(),
-        triggered_at: values.triggered_at,
+        triggered_at: DB.normTime(values.triggered_at),
         is_resolved: form.querySelector('[name="is_resolved"]').checked
       };
-      if (editing) {
-        DB.update('system_alert', alert.alert_id, payload);
-        UI.toast('Alert updated.');
-      } else {
-        DB.insert('system_alert', payload);
-        UI.toast('Alert added.');
-      }
-      modal.close();
-      window.Router.refresh();
+      UI.save(modal, form, function () {
+        return editing ? DB.update('system_alert', alert.alert_id, payload) : DB.insert('system_alert', payload);
+      }, function () {
+        UI.toast(editing ? 'Alert updated.' : 'Alert added.');
+        window.Router.refresh();
+      });
     });
   }
 
-  function toggleResolved(alert) {
-    window.DB.update('system_alert', alert.alert_id, { is_resolved: !alert.is_resolved });
-    window.UI.toast(alert.is_resolved ? 'Alert reopened.' : 'Alert marked resolved.', alert.is_resolved ? 'warn' : 'ok');
-    window.Router.refresh();
+  function toggleResolved(alert, button) {
+    if (button) button.disabled = true;
+    window.UI.run(window.DB.update('system_alert', alert.alert_id, { is_resolved: !alert.is_resolved }),
+      alert.is_resolved ? 'Alert reopened.' : 'Alert marked resolved.', alert.is_resolved ? 'warn' : 'ok',
+      function () { window.Router.refresh(); }).then(function () { if (button) button.disabled = false; });
   }
 
   function removeAlert(alert) {
@@ -95,9 +87,9 @@
       confirmLabel: 'Delete alert', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('system_alert', alert.alert_id);
-      UI.toast('Alert deleted.', 'warn');
-      window.Router.refresh();
+      UI.run(window.DB.remove('system_alert', alert.alert_id), 'Alert deleted.', 'warn', function () {
+        window.Router.refresh();
+      });
     });
   }
 
@@ -115,7 +107,7 @@
     var siteById = {};
     Auth.visibleSites().forEach(function (s) { siteById[s.site_id] = s; });
     var open = alerts.filter(function (a) { return !a.is_resolved; });
-    var critical = open.filter(function (a) { return a.severity === 'critical'; });
+    var critical = open.filter(function (a) { return a.severity === 'Critical'; });
 
     var filtered = alerts.filter(function (alert) {
       return (state.status === 'all' ||
@@ -170,7 +162,7 @@
       (Auth.canWrite('alerts') ? '<th scope="col"></th>' : '') + '</tr></thead>' +
       '<tbody id="alert-rows">' + (rows || '<tr data-empty><td colspan="6" class="table-empty">No alerts match this filter.</td></tr>') + '</tbody>' +
     '</table></div></div>' +
-    '<p class="page-footnote">Severity order is critical → high → medium → low, then triggered_at descending. ' +
+    '<p class="page-footnote">Severity order is Critical → High → Medium → Low, then triggered_at descending. ' +
       'Resolve flips is_resolved on the alert row; it does not create or delete anything.</p>';
 
     root.innerHTML = html;
@@ -205,7 +197,7 @@
 
     Array.prototype.forEach.call(root.querySelectorAll('[data-toggle-alert]'), function (button) {
       button.addEventListener('click', function () {
-        toggleResolved(DB.getById('system_alert', Number(button.getAttribute('data-toggle-alert'))));
+        toggleResolved(DB.getById('system_alert', Number(button.getAttribute('data-toggle-alert'))), button);
       });
     });
     Array.prototype.forEach.call(root.querySelectorAll('[data-edit-alert]'), function (button) {

@@ -1,4 +1,3 @@
-/* Sites page — list, detail, create and edit. */
 (function () {
   'use strict';
 
@@ -6,26 +5,26 @@
 
   var state = { q: '', status: 'all' };
 
-  var STATUS_OPTIONS = [
-    { value: 'active', label: 'Active' },
-    { value: 'degraded', label: 'Degraded' },
-    { value: 'maintenance', label: 'Maintenance' },
-    { value: 'offline', label: 'Offline' }
-  ];
+  var STATUS_OPTIONS = window.UI.SITE_STATUS_OPTIONS;
+  var GPS_PATTERN = /^-?[0-9]{1,2}(\.[0-9]+)?, ?-?[0-9]{1,3}(\.[0-9]+)?$/;
+
+  function cleanGps(value) {
+    return String(value || '').trim().replace(/\s*,\s*/, ', ');
+  }
 
   function ownerOptions() {
     return window.DB.getAll('users').map(function (user) {
       var group = window.DB.getById('user_group', user.group_id);
       return {
         value: user.user_id,
-        label: user.first_name + ' ' + user.last_name + ' · ' + (group ? group.access_level : 'no group'),
-        sort: user.last_name + user.first_name
+        label: user.first_name + ' ' + user.last_name + ' · ' + (group ? group.group_name : 'no group'),
+        sort: (group && window.Auth.roleFor(group.access_level) === 'owner' ? '0' : '1') + user.last_name + user.first_name
       };
     }).sort(function (a, b) { return a.sort.localeCompare(b.sort); });
   }
 
   function siteFilter(site, text, status) {
-    var haystack = [site.site_name, site.city, site.gps_coords, window.DB.userName(site.owner_user_id)].join(' ').toLowerCase();
+    var haystack = [site.site_name, site.city, site.gps_coords, window.DB.userName(site.owner_id)].join(' ').toLowerCase();
     return (!text || haystack.indexOf(text.toLowerCase()) >= 0) &&
       (status === 'all' || site.status === status);
   }
@@ -36,14 +35,13 @@
         '<button type="button" class="btn btn--ghost btn--sm" data-remove-unit>Remove</button></div>' +
       '<div class="form-grid form-grid--tight">' +
         window.UI.field({ formId: 'sc' + index, label: 'Source', name: 'source_type', type: 'select',
-          options: [{ value: 'solar', label: 'Solar' }, { value: 'wind', label: 'Wind' }, { value: 'hydro', label: 'Hydro' }],
-          value: 'solar', required: true }) +
+          options: window.UI.SOURCE_OPTIONS, value: 'Solar', required: true }) +
         window.UI.field({ formId: 'sc' + index, label: 'Rated power (kW)', name: 'rated_power_kw', type: 'number',
-          value: '', min: '0.1', step: '0.1', required: true, placeholder: '92.5' }) +
+          value: '', min: '0.01', step: '0.01', required: true, placeholder: '500' }) +
         window.UI.field({ formId: 'sc' + index, label: 'Serial number', name: 'serial_number', type: 'text',
-          value: '', required: true, mono: true, placeholder: 'SF-PV-2601-0001' }) +
+          value: '', required: true, mono: true, placeholder: 'SOL-ALM-0003' }) +
         window.UI.field({ formId: 'sc' + index, label: 'Install year', name: 'install_year', type: 'number',
-          value: new Date().getFullYear(), min: '1990', max: new Date().getFullYear() + 1, step: '1', required: true }) +
+          value: new Date().getFullYear(), min: '1990', max: '2100', step: '1', required: true }) +
       '</div>' +
       '<p class="field__error unit-draft__error" role="alert"></p>' +
     '</div>';
@@ -61,23 +59,24 @@
     var modal = UI.modal({
       eyebrow: 'New site',
       title: 'Add a site with its first units',
-      description: 'A site needs an owner and at least one generation unit. Capacity is calculated from the units you enter.',
+      description: 'A site needs an owner. You can add its first generation units here too; capacity is calculated from them.',
       wide: true,
       body: '<form id="site-create-form" novalidate>' +
         '<div class="form-grid">' +
-          UI.field({ formId: 'sc', label: 'Site name', name: 'site_name', required: true, wide: true, placeholder: 'Kyrenia Ridge Solar' }) +
-          UI.field({ formId: 'sc', label: 'City', name: 'city', required: true, placeholder: 'Kyrenia' }) +
-          UI.field({ formId: 'sc', label: 'GPS coordinates', name: 'gps_coords', required: true, mono: true, placeholder: '35.3364, 33.3192' }) +
+          UI.field({ formId: 'sc', label: 'Site name', name: 'site_name', required: true, wide: true, placeholder: 'Sunridge Solar Farm' }) +
+          UI.field({ formId: 'sc', label: 'City', name: 'city', required: true, placeholder: 'Almeria' }) +
+          UI.field({ formId: 'sc', label: 'GPS coordinates', name: 'gps_coords', mono: true, placeholder: '36.8381, -2.4597',
+            hint: 'Optional. Latitude, longitude in decimal degrees.' }) +
           UI.field({ formId: 'sc', label: 'Install date', name: 'install_date', type: 'date', required: true, value: UI.todayISO() }) +
-          UI.field({ formId: 'sc', label: 'Status', name: 'status', type: 'select', options: STATUS_OPTIONS, value: 'active', required: true }) +
-          UI.field({ formId: 'sc', label: 'Owner', name: 'owner_user_id', type: 'select', options: ownerOptions(),
+          UI.field({ formId: 'sc', label: 'Status', name: 'status', type: 'select', options: STATUS_OPTIONS, value: 'Active', required: true }) +
+          UI.field({ formId: 'sc', label: 'Owner', name: 'owner_id', type: 'select', options: ownerOptions(),
             placeholder: 'Choose the owning account…', required: true, wide: true,
-            hint: 'Every site has exactly one owner (energy_site.owner_user_id → users).' }) +
+            hint: 'FK: energy_site.owner_id → users. Site owners are listed first.' }) +
         '</div>' +
         '<fieldset class="form-section">' +
-          '<legend>Generation units <span class="req">*</span></legend>' +
-          '<p class="form-section__note">At least one unit is required. Every unit belongs to this site.</p>' +
-          '<div class="unit-drafts">' + unitRow(0) + '</div>' +
+          '<legend>Generation units</legend>' +
+          '<p class="form-section__note">Optional. Each unit is saved to generation_unit with this site’s site_id.</p>' +
+          '<div class="unit-drafts"></div>' +
           '<button type="button" class="btn btn--sm" id="add-unit-row">Add another unit</button>' +
           '<p class="field__error" data-error-for="units" role="alert"></p>' +
         '</fieldset>' +
@@ -95,10 +94,6 @@
     drafts.addEventListener('click', function (event) {
       var remove = event.target.closest('[data-remove-unit]');
       if (!remove) return;
-      if (drafts.children.length === 1) {
-        UI.setError(form, 'units', 'A site must keep at least one unit. Add a replacement before removing this one.');
-        return;
-      }
       remove.closest('[data-unit-row]').remove();
       renumberUnits(drafts);
     });
@@ -113,18 +108,14 @@
 
       if (!values.site_name.trim()) { UI.setError(form, 'site_name', 'Give the site a name.'); ok = false; }
       if (!values.city.trim()) { UI.setError(form, 'city', 'City is required.'); ok = false; }
-      if (!/^-?\d{1,2}\.\d{2,6},\s*-?\d{1,3}\.\d{2,6}$/.test(values.gps_coords.trim())) {
-        UI.setError(form, 'gps_coords', 'Use decimal degrees like 35.3364, 33.3192.'); ok = false;
+      if (values.gps_coords.trim() && !GPS_PATTERN.test(cleanGps(values.gps_coords))) {
+        UI.setError(form, 'gps_coords', 'Use decimal degrees like 36.8381, -2.4597.'); ok = false;
       }
       if (!values.install_date) { UI.setError(form, 'install_date', 'Choose an install date.'); ok = false; }
-      if (!values.owner_user_id) { UI.setError(form, 'owner_user_id', 'Choose the account that owns this site.'); ok = false; }
+      if (!values.owner_id) { UI.setError(form, 'owner_id', 'Choose the account that owns this site.'); ok = false; }
       if (!values.status) { UI.setError(form, 'status', 'Choose a status.'); ok = false; }
 
       var rows = Array.prototype.slice.call(form.querySelectorAll('[data-unit-row]'));
-      if (!rows.length) {
-        UI.setError(form, 'units', 'Add at least one generation unit.');
-        ok = false;
-      }
       var serials = window.DB.getAll('generation_unit').map(function (u) { return u.serial_number.toUpperCase(); });
       var draftsData = [];
       rows.forEach(function (row, index) {
@@ -138,7 +129,7 @@
         if (!power || power <= 0) problems.push('rated power must be above zero');
         if (!serial) problems.push('serial number is required');
         else if (serials.indexOf(serial.toUpperCase()) >= 0) problems.push('serial number is already used');
-        if (!year || year < 1990 || year > new Date().getFullYear() + 1) problems.push('install year looks wrong');
+        if (!year || year < 1990 || year > 2100) problems.push('install year must be between 1990 and 2100');
         if (problems.length) {
           errorEl.textContent = 'Unit ' + (index + 1) + ': ' + problems.join(', ') + '.';
           ok = false;
@@ -150,18 +141,29 @@
 
       if (!ok) { UI.focusFirstError(form); return; }
 
-      var site = window.DB.insert('energy_site', {
-        site_name: values.site_name.trim(), install_date: values.install_date,
-        city: values.city.trim(), gps_coords: values.gps_coords.replace(/\s+/g, ' ').trim(),
-        status: values.status, owner_user_id: Number(values.owner_user_id)
+      var savedSite = null;
+      UI.save(modal, form, function () {
+        return window.DB.insert('energy_site', {
+          site_name: values.site_name.trim(), install_date: values.install_date,
+          city: values.city.trim(), gps_coords: values.gps_coords.trim() ? cleanGps(values.gps_coords) : null,
+          status: values.status, owner_id: Number(values.owner_id)
+        }).then(function (site) {
+          savedSite = site;
+          return draftsData.reduce(function (chain, unit) {
+            return chain.then(function () {
+              unit.site_id = site.site_id;
+              return window.DB.insert('generation_unit', unit);
+            });
+          }, Promise.resolve());
+        }).then(function () {
+          UI.toast('Site saved with ' + UI.plural(draftsData.length, 'generation unit') + '.');
+        }, function (err) {
+          if (!savedSite) throw err;
+          UI.toast('Site saved, but a generation unit was not. ' + err.message, 'fault');
+        });
+      }, function () {
+        window.Router.navigate('#/sites/' + savedSite.site_id);
       });
-      draftsData.forEach(function (unit) {
-        unit.site_id = site.site_id; // FK: generation_unit.site_id → energy_site
-        window.DB.insert('generation_unit', unit);
-      });
-      modal.close();
-      UI.toast('Site saved with ' + UI.plural(draftsData.length, 'generation unit') + '.');
-      window.Router.navigate('#/sites/' + site.site_id);
     });
   }
 
@@ -174,12 +176,13 @@
       body: '<form id="site-edit-form" novalidate><div class="form-grid">' +
         UI.field({ formId: 'se', label: 'Site name', name: 'site_name', required: true, wide: true, value: site.site_name }) +
         UI.field({ formId: 'se', label: 'City', name: 'city', required: true, value: site.city }) +
-        UI.field({ formId: 'se', label: 'GPS coordinates', name: 'gps_coords', required: true, mono: true, value: site.gps_coords }) +
+        UI.field({ formId: 'se', label: 'GPS coordinates', name: 'gps_coords', mono: true, value: site.gps_coords,
+          hint: 'Optional. Latitude, longitude in decimal degrees.' }) +
         UI.field({ formId: 'se', label: 'Install date', name: 'install_date', type: 'date', required: true, value: site.install_date }) +
         UI.field({ formId: 'se', label: 'Status', name: 'status', type: 'select', options: STATUS_OPTIONS, value: site.status, required: true }) +
-        UI.field({ formId: 'se', label: 'Owner', name: 'owner_user_id', type: 'select', options: ownerOptions(),
-          value: site.owner_user_id, required: true, wide: true,
-          hint: 'Changing the owner affects which customer can see the site and its readings.' }) +
+        UI.field({ formId: 'se', label: 'Owner', name: 'owner_id', type: 'select', options: ownerOptions(),
+          value: site.owner_id, required: true, wide: true,
+          hint: 'Changing the owner changes which site owner can see the site and its readings.' }) +
       '</div></form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
         '<button type="submit" class="btn btn--primary" form="site-edit-form">Save changes</button>'
@@ -193,21 +196,23 @@
       var ok = true;
       if (!values.site_name.trim()) { UI.setError(form, 'site_name', 'Give the site a name.'); ok = false; }
       if (!values.city.trim()) { UI.setError(form, 'city', 'City is required.'); ok = false; }
-      if (!/^-?\d{1,2}\.\d{2,6},\s*-?\d{1,3}\.\d{2,6}$/.test(values.gps_coords.trim())) {
-        UI.setError(form, 'gps_coords', 'Use decimal degrees like 35.3364, 33.3192.'); ok = false;
+      if (values.gps_coords.trim() && !GPS_PATTERN.test(cleanGps(values.gps_coords))) {
+        UI.setError(form, 'gps_coords', 'Use decimal degrees like 36.8381, -2.4597.'); ok = false;
       }
       if (!values.install_date) { UI.setError(form, 'install_date', 'Choose an install date.'); ok = false; }
-      if (!values.owner_user_id) { UI.setError(form, 'owner_user_id', 'Choose an owner.'); ok = false; }
+      if (!values.owner_id) { UI.setError(form, 'owner_id', 'Choose an owner.'); ok = false; }
       if (!ok) { UI.focusFirstError(form); return; }
-      window.DB.update('energy_site', site.site_id, {
-        site_name: values.site_name.trim(), city: values.city.trim(),
-        gps_coords: values.gps_coords.replace(/\s+/g, ' ').trim(),
-        install_date: values.install_date, status: values.status,
-        owner_user_id: Number(values.owner_user_id)
+      UI.save(modal, form, function () {
+        return window.DB.update('energy_site', site.site_id, {
+          site_name: values.site_name.trim(), city: values.city.trim(),
+          gps_coords: values.gps_coords.trim() ? cleanGps(values.gps_coords) : null,
+          install_date: values.install_date, status: values.status,
+          owner_id: Number(values.owner_id)
+        });
+      }, function () {
+        UI.toast('Site updated.');
+        window.Router.refresh();
       });
-      modal.close();
-      UI.toast('Site updated.');
-      window.Router.refresh();
     });
   }
 
@@ -225,13 +230,13 @@
     UI.confirm({
       eyebrow: 'Delete site',
       title: 'Delete “' + site.site_name + '”?',
-      message: 'The site has no units, readings, logs or alerts attached. This removes the site record only.',
+      message: 'The site has no generation units attached. This deletes the energy_site row.',
       confirmLabel: 'Delete site', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('energy_site', site.site_id);
-      UI.toast('Site deleted.', 'warn');
-      window.Router.navigate('#/sites');
+      UI.run(window.DB.remove('energy_site', site.site_id), 'Site deleted.', 'warn', function () {
+        window.Router.navigate('#/sites');
+      });
     });
   }
 
@@ -247,12 +252,12 @@
       var open = Auth.visibleAlerts().filter(function (a) {
         return !a.is_resolved && siteUnits.some(function (u) { return String(u.unit_id) === String(a.unit_id); });
       }).length;
-      return '<tr data-site-row data-name="' + UI.esc([site.site_name, site.city, site.gps_coords, DB.userName(site.owner_user_id)].join(' ').toLowerCase()) +
+      return '<tr data-site-row data-name="' + UI.esc([site.site_name, site.city, site.gps_coords, DB.userName(site.owner_id)].join(' ').toLowerCase()) +
         '" data-status="' + UI.esc(site.status) + '">' +
         '<td><a class="row-link" href="#/sites/' + site.site_id + '">' + UI.esc(site.site_name) + '</a>' +
-          '<div class="cell-note mono">' + UI.esc(site.gps_coords) + '</div></td>' +
+          '<div class="cell-note mono">' + UI.esc(site.gps_coords || '') + '</div></td>' +
         '<td>' + UI.esc(site.city) + '</td>' +
-        (Auth.isCustomer() ? '' : '<td>' + UI.esc(DB.userName(site.owner_user_id)) + '</td>') +
+        (Auth.isOwner() ? '' : '<td>' + UI.esc(DB.userName(site.owner_id)) + '</td>') +
         '<td class="num">' + siteUnits.length + '</td>' +
         '<td class="num">' + UI.num(DB.siteCapacity(site.site_id), 1) + '</td>' +
         '<td><a class="text-link" href="#/alerts?status=open">' +
@@ -266,7 +271,7 @@
     var html = UI.pageHead({
       num: '02',
       section: 'Sites',
-      title: Auth.isCustomer() ? 'Your sites' : 'Sites',
+      title: Auth.isOwner() ? 'Your sites' : 'Sites',
       description: UI.plural(sites.length, 'site') + ' · ' + UI.plural(units.length, 'generation unit') +
         ' · ' + UI.num(capacity, 1) + ' kW installed across the fleet',
       actions: Auth.canWrite('sites') ? '<button type="button" class="btn btn--primary" id="new-site">New site</button>' : ''
@@ -284,14 +289,14 @@
     html += '<div class="panel"><div class="table-wrap"><table class="table--ledger">' +
       '<caption class="sr-only">All sites with owner, capacity and status</caption>' +
       '<thead><tr><th scope="col">Site</th><th scope="col">City</th>' +
-        (Auth.isCustomer() ? '' : '<th scope="col">Owner</th>') +
+        (Auth.isOwner() ? '' : '<th scope="col">Owner</th>') +
         '<th scope="col" class="num">Units</th>' +
         '<th scope="col" class="num">Capacity kW <span class="calc-mark" title="Calculated from generation_unit.rated_power_kw">calc</span></th>' +
         '<th scope="col" class="num">Open alerts</th><th scope="col">Status</th><th scope="col">Installed</th><th scope="col"></th></tr></thead>' +
       '<tbody id="site-rows">' + (rows || '<tr data-empty><td colspan="9" class="table-empty">No sites match this filter.</td></tr>') + '</tbody>' +
     '</table></div></div>' +
-    '<p class="page-footnote">A site is always owned by exactly one user and always has at least one generation unit. ' +
-      'Deleting a site with units is blocked by the integrity check.</p>';
+    '<p class="page-footnote">Every site has exactly one owner (energy_site.owner_id → users). ' +
+      'Deleting a site that still has generation units is blocked, because the foreign key is ON DELETE RESTRICT.</p>';
 
     root.innerHTML = html;
 
@@ -305,7 +310,7 @@
       state.status = status.value;
       var visible = 0;
       Array.prototype.forEach.call(root.querySelectorAll('[data-site-row]'), function (row) {
-        var show = siteFilter({ site_name: row.getAttribute('data-name'), city: '', gps_coords: '', owner_user_id: 0 }, state.q, 'all') &&
+        var show = siteFilter({ site_name: row.getAttribute('data-name'), city: '', gps_coords: '', owner_id: 0 }, state.q, 'all') &&
           (state.status === 'all' || row.getAttribute('data-status') === state.status);
         if (state.q) {
           show = row.getAttribute('data-name').indexOf(state.q.toLowerCase()) >= 0 &&
@@ -345,13 +350,13 @@
       return unitIds.indexOf(String(a.unit_id)) >= 0;
     }).sort(UI.severitySort);
     var openAlerts = alerts.filter(function (a) { return !a.is_resolved; });
-    var owner = DB.getById('users', site.owner_user_id);
+    var owner = DB.getById('users', site.owner_id);
     var capacity = DB.siteCapacity(site.site_id);
     var allReadings = DB.getAll('energy_reading').filter(function (r) { return unitIds.indexOf(String(r.unit_id)) >= 0; });
     var latest = allReadings.map(function (r) { return r.reading_time; }).sort().pop();
 
     var sourceCounts = {};
-    units.forEach(function (u) { sourceCounts[u.source_type] = (sourceCounts[u.source_type] || 0) + u.rated_power_kw; });
+    units.forEach(function (u) { sourceCounts[u.source_type] = (sourceCounts[u.source_type] || 0) + Number(u.rated_power_kw); });
     var composition = Object.keys(sourceCounts).map(function (source) {
       return '<div class="source-line"><span>' + UI.sourceLabel(source) + '</span>' +
         '<span class="source-line__bar"><span style="width:' + ((sourceCounts[source] / Math.max(capacity, 1)) * 100).toFixed(1) + '%"></span></span>' +
@@ -362,7 +367,7 @@
       num: '02',
       section: 'Site record',
       title: site.site_name,
-      description: site.city + ' · ' + site.gps_coords + ' · installed ' + UI.fmtDate(site.install_date),
+      description: site.city + (site.gps_coords ? ' · ' + site.gps_coords : '') + ' · installed ' + UI.fmtDate(site.install_date),
       actions: (Auth.canWrite('units') ? '<button type="button" class="btn btn--primary" id="add-unit">Add unit</button>' : '') +
         (Auth.canWrite('sites') ? '<button type="button" class="btn" id="edit-site">Edit site</button>' +
           '<button type="button" class="btn btn--danger" id="delete-site">Delete</button>' : '')
@@ -388,9 +393,9 @@
       '<section class="panel"><div class="panel__head"><div><p class="eyebrow">Record</p><h2>Site details</h2></div>' +
         '<span class="panel__meta mono">site_id ' + site.site_id + '</span></div>' +
         '<dl class="meta-grid meta-grid--pad">' +
-          '<div><dt>Owner</dt><dd>' + UI.esc(DB.userName(site.owner_user_id)) +
-            (owner ? '<div class="cell-note">' + UI.esc(owner.email) + '<br>' + UI.esc(owner.phone_no) + '</div>' : '') + '</dd></div>' +
-          '<div><dt>Location</dt><dd>' + UI.esc(site.city) + '<div class="cell-note mono">' + UI.esc(site.gps_coords) + '</div></dd></div>' +
+          '<div><dt>Owner</dt><dd>' + UI.esc(DB.userName(site.owner_id)) +
+            (owner ? '<div class="cell-note">' + UI.esc(owner.email) + '<br>' + UI.esc(owner.phone_no || '') + '</div>' : '') + '</dd></div>' +
+          '<div><dt>Location</dt><dd>' + UI.esc(site.city) + '<div class="cell-note mono">' + UI.esc(site.gps_coords || '—') + '</div></dd></div>' +
           '<div><dt>Status</dt><dd>' + UI.siteStatusMark(site.status) + '</dd></div>' +
           '<div><dt>Installed</dt><dd class="mono">' + UI.fmtDate(site.install_date) + '</dd></div>' +
           '<div><dt>Units</dt><dd class="mono">' + units.length + '</dd></div>' +
@@ -416,7 +421,7 @@
             '<span class="attention-list__msg">' + UI.esc(alert.alert_message) + '</span>' +
             '<span class="attention-list__meta">' + UI.esc(DB.unitSerial(alert.unit_id)) +
             (alert.is_resolved ? ' · resolved' : ' · open') + '</span></div></li>';
-        }).join('') + '</ul>' : UI.empty('No alerts recorded', 'This site has no alerts in the demo dataset.')) +
+        }).join('') + '</ul>' : UI.empty('No alerts recorded', 'No system_alert rows point to this site’s units.')) +
       '</section>' +
     '</div><aside class="detail-aside">' +
       '<section class="panel panel--pad capacity-aside">' +

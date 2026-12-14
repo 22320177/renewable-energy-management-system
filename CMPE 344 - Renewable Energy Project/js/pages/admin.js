@@ -1,14 +1,16 @@
-/* Users & groups — admin-only management of user_group and users. */
 (function () {
   'use strict';
 
   window.Pages = window.Pages || {};
 
-  var ACCESS_OPTIONS = [
-    { value: 'admin', label: 'Admin — everything' },
-    { value: 'technician', label: 'Technician — operations' },
-    { value: 'customer', label: 'Customer — own records, read only' }
-  ];
+  var ACCESS_OPTIONS = window.UI.ACCESS_OPTIONS;
+  var EMAIL_PATTERN = /^[^@ ]+@[^@ ]+\.[^@ ]+$/;
+  var PHONE_PATTERN = /^[0-9+() -]{7,20}$/;
+
+  function accessTag(level) {
+    var role = window.Auth.roleFor(level);
+    return window.UI.tag(level + ' · ' + (window.Auth.ROLE_LABEL[role] || 'none'), role === 'admin' ? 'warn' : 'neutral');
+  }
 
   function openGroupForm(group) {
     var UI = window.UI, DB = window.DB;
@@ -17,11 +19,11 @@
     var modal = UI.modal({
       eyebrow: editing ? 'Edit group' : 'New group',
       title: editing ? group.group_name : 'Create a user group',
-      description: 'The access level drives which pages are shown and which routes are allowed.',
+      description: 'The access level (1–5) decides which pages members of the group can open and change.',
       body: '<form id="group-form" novalidate><div class="form-grid">' +
-        UI.field({ formId: 'gf', label: 'Group name', name: 'group_name', required: true, value: group ? group.group_name : '', placeholder: 'operator' }) +
+        UI.field({ formId: 'gf', label: 'Group name', name: 'group_name', required: true, value: group ? group.group_name : '', placeholder: 'Field Supervisor' }) +
         UI.field({ formId: 'gf', label: 'Access level', name: 'access_level', type: 'select', required: true,
-          options: ACCESS_OPTIONS, value: group ? group.access_level : 'customer' }) +
+          options: ACCESS_OPTIONS, value: group ? group.access_level : 1 }) +
         UI.field({ formId: 'gf', label: 'Description', name: 'description', type: 'textarea', rows: 3, wide: true,
           value: group ? group.description : '', placeholder: 'What can people in this group do?' }) +
       '</div></form>',
@@ -45,18 +47,15 @@
       if (!ok) { UI.focusFirstError(form); return; }
       var payload = {
         group_name: values.group_name.trim(),
-        access_level: values.access_level,
-        description: values.description.trim()
+        access_level: Number(values.access_level),
+        description: values.description.trim() || null
       };
-      if (editing) {
-        DB.update('user_group', group.group_id, payload);
-        UI.toast('Group updated.');
-      } else {
-        DB.insert('user_group', payload);
-        UI.toast('Group created.');
-      }
-      modal.close();
-      window.Router.refresh();
+      UI.save(modal, form, function () {
+        return editing ? DB.update('user_group', group.group_id, payload) : DB.insert('user_group', payload);
+      }, function () {
+        UI.toast(editing ? 'Group updated.' : 'Group created.');
+        window.Router.refresh();
+      });
     });
   }
 
@@ -65,12 +64,12 @@
     var editing = !!user;
     user = user || null;
     var groupOptions = DB.getAll('user_group').map(function (group) {
-      return { value: group.group_id, label: group.group_name + ' · ' + group.access_level };
+      return { value: group.group_id, label: group.group_name + ' · access level ' + group.access_level };
     });
     var modal = UI.modal({
       eyebrow: editing ? 'Edit user' : 'New user',
       title: editing ? user.first_name + ' ' + user.last_name : 'Create a user account',
-      description: 'Every user belongs to exactly one group. The password is hashed with the demo hash before it is stored.',
+      description: 'Every user belongs to exactly one group. The password is hashed with bcrypt before it is stored in password_hash.',
       wide: true,
       body: '<form id="user-form" novalidate><div class="form-grid">' +
         UI.field({ formId: 'usf', label: 'First name', name: 'first_name', required: true, value: user ? user.first_name : '' }) +
@@ -80,10 +79,11 @@
           options: groupOptions, value: user ? user.group_id : '', placeholder: 'Choose the user group…',
           hint: 'FK: users.group_id → user_group' }) +
         UI.field({ formId: 'usf', label: 'Email', name: 'email', type: 'email', required: true, value: user ? user.email : '' }) +
-        UI.field({ formId: 'usf', label: 'Phone', name: 'phone_no', type: 'tel', required: true, value: user ? user.phone_no : '', placeholder: '+357 99 000 000' }) +
+        UI.field({ formId: 'usf', label: 'Phone', name: 'phone_no', type: 'tel', value: user ? user.phone_no : '', placeholder: '+90 392 555 0100',
+          hint: 'Optional. Digits, spaces, + ( ) and -.' }) +
         UI.field({ formId: 'usf', label: editing ? 'New password (optional)' : 'Password', name: 'password', type: 'password',
           required: !editing, wide: true,
-          hint: editing ? 'Leave blank to keep the existing demo hash.' : 'Stored as a demo hash, never in plain text.' }) +
+          hint: editing ? 'Leave blank to keep the current password.' : 'Stored as a bcrypt hash, never in plain text.' }) +
       '</div></form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
         '<button type="submit" class="btn btn--primary" form="user-form">' + (editing ? 'Save user' : 'Create user') + '</button>'
@@ -109,7 +109,7 @@
         if (dupUser) { UI.setError(form, 'username', 'That username is already taken.'); ok = false; }
       }
       if (!values.group_id) { UI.setError(form, 'group_id', 'Choose a group.'); ok = false; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
+      if (!EMAIL_PATTERN.test(values.email.trim())) {
         UI.setError(form, 'email', 'Enter a valid email address.'); ok = false;
       } else {
         var dupEmail = DB.getAll('users').some(function (other) {
@@ -117,7 +117,9 @@
         });
         if (dupEmail) { UI.setError(form, 'email', 'That email is already attached to a user.'); ok = false; }
       }
-      if (!values.phone_no.trim()) { UI.setError(form, 'phone_no', 'Phone number is required.'); ok = false; }
+      if (values.phone_no.trim() && !PHONE_PATTERN.test(values.phone_no.trim())) {
+        UI.setError(form, 'phone_no', 'Use 7–20 digits, spaces, + ( ) or -.'); ok = false;
+      }
       if (!editing && !values.password) { UI.setError(form, 'password', 'Set a password for the new account.'); ok = false; }
       if (values.password && values.password.length < 6) {
         UI.setError(form, 'password', 'Use at least 6 characters.'); ok = false;
@@ -129,21 +131,16 @@
         last_name: values.last_name.trim(),
         username: username,
         email: values.email.trim(),
-        phone_no: values.phone_no.trim(),
+        phone_no: values.phone_no.trim() || null,
         group_id: Number(values.group_id)
       };
-      if (values.password) payload.password_hash = window.SEED.demoHash(values.password);
-      if (editing) {
-        DB.update('users', user.user_id, payload);
-        UI.toast('User updated.');
-      } else {
-        payload.created_at = UI.nowLocal();
-        payload.password_hash = window.SEED.demoHash(values.password);
-        DB.insert('users', payload);
-        UI.toast('User created.');
-      }
-      modal.close();
-      window.Router.refresh();
+      UI.save(modal, form, function () {
+        if (values.password) payload.password_hash = window.Auth.hashPassword(values.password);
+        return editing ? DB.update('users', user.user_id, payload) : DB.insert('users', payload);
+      }, function () {
+        UI.toast(editing ? 'User updated.' : 'User created.');
+        window.Router.refresh();
+      });
     });
   }
 
@@ -165,9 +162,9 @@
       confirmLabel: 'Delete group', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('user_group', group.group_id);
-      UI.toast('Group deleted.', 'warn');
-      window.Router.refresh();
+      UI.run(window.DB.remove('user_group', group.group_id), 'Group deleted.', 'warn', function () {
+        window.Router.refresh();
+      });
     });
   }
 
@@ -197,16 +194,16 @@
       confirmLabel: 'Delete user', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('users', user.user_id);
-      UI.toast('User deleted.', 'warn');
-      window.Router.refresh();
+      UI.run(window.DB.remove('users', user.user_id), 'User deleted.', 'warn', function () {
+        window.Router.refresh();
+      });
     });
   }
 
   function render(root) {
     var DB = window.DB, UI = window.UI, Auth = window.Auth;
     if (!Auth.isAdmin()) {
-      root.innerHTML = UI.pageHead({ num: '08', section: 'Users & groups', title: 'Administrator only', description: 'This page is restricted to the admin access level.' });
+      root.innerHTML = UI.pageHead({ num: '08', section: 'Users & groups', title: 'Administrator only', description: 'This page is restricted to access level 5.' });
       return;
     }
 
@@ -219,8 +216,8 @@
       var members = users.filter(function (u) { return u.group_id === group.group_id; });
       return '<tr>' +
         '<td><span class="row-link">' + UI.esc(group.group_name) + '</span></td>' +
-        '<td>' + UI.tag(group.access_level, group.access_level === 'admin' ? 'warn' : 'neutral') + '</td>' +
-        '<td class="desc-cell">' + UI.esc(group.description) + '</td>' +
+        '<td>' + accessTag(group.access_level) + '</td>' +
+        '<td class="desc-cell">' + UI.esc(group.description || '') + '</td>' +
         '<td class="num">' + members.length + '</td>' +
         '<td class="cell-actions">' +
           '<button type="button" class="btn btn--ghost btn--sm" data-edit-group="' + group.group_id + '">Edit</button>' +
@@ -235,9 +232,9 @@
         '<td><span class="row-link">' + UI.esc(user.first_name + ' ' + user.last_name) + '</span>' +
           '<div class="cell-note mono">' + UI.esc(user.username) + '</div></td>' +
         '<td>' + UI.esc(group ? group.group_name : '—') + '</td>' +
-        '<td>' + (group ? UI.tag(group.access_level, group.access_level === 'admin' ? 'warn' : 'neutral') : '—') + '</td>' +
+        '<td>' + (group ? accessTag(group.access_level) : '—') + '</td>' +
         '<td>' + UI.esc(user.email) + '</td>' +
-        '<td class="mono">' + UI.esc(user.phone_no) + '</td>' +
+        '<td class="mono">' + UI.esc(user.phone_no || '—') + '</td>' +
         '<td class="num">' + siteCount + '</td>' +
         '<td class="mono">' + UI.fmtDate(user.created_at) + '</td>' +
         '<td class="cell-actions">' +
@@ -251,7 +248,7 @@
       section: 'Users & groups',
       title: 'Users and groups',
       description: UI.plural(users.length, 'user') + ' in ' + UI.plural(groups.length, 'group') +
-        ' · access levels drive the navigation and the route guard',
+        ' · the group’s access level decides what each user can open and change',
       actions: '<button type="button" class="btn" id="new-group">New group</button>' +
         '<button type="button" class="btn btn--primary" id="new-user">New user</button>'
     });
@@ -275,7 +272,7 @@
         '<th scope="col">Created</th><th scope="col"></th></tr></thead>' +
         '<tbody>' + userRows + '</tbody></table></div></section>' +
       '<p class="page-footnote">Deleting a group with users, or a user with sites, logs or bills, is blocked. ' +
-        'Those are the foreign keys user_group → users and users → energy_site / maintenance_log / energy_bill.</p>';
+        'Those are the foreign keys users.group_id, energy_site.owner_id, maintenance_log.technician_id and energy_bill.customer_id.</p>';
 
     root.innerHTML = html;
 

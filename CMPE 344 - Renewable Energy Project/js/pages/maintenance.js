@@ -1,23 +1,21 @@
-/* Maintenance log — status filter, add and edit. */
 (function () {
   'use strict';
 
   window.Pages = window.Pages || {};
 
   var state = { status: 'all', unit: 'all' };
-  var STATUS_OPTIONS = [
-    { value: 'scheduled', label: 'Scheduled' },
-    { value: 'in_progress', label: 'In progress' },
-    { value: 'completed', label: 'Completed' },
-    { value: 'cancelled', label: 'Cancelled' }
-  ];
+  var STATUS_OPTIONS = window.UI.WORK_STATUS_OPTIONS;
 
-  function userOptions(selected) {
-    return window.DB.getAll('users').map(function (user) {
+  function technicianOptions(currentId) {
+    return window.DB.getAll('users').filter(function (user) {
+      var group = window.DB.getById('user_group', user.group_id);
+      var role = group ? window.Auth.roleFor(group.access_level) : null;
+      return role === 'technician' || role === 'admin' || String(user.user_id) === String(currentId);
+    }).map(function (user) {
       var group = window.DB.getById('user_group', user.group_id);
       return {
         value: user.user_id,
-        label: user.first_name + ' ' + user.last_name + ' · ' + (group ? group.access_level : ''),
+        label: user.first_name + ' ' + user.last_name + ' · ' + (group ? group.group_name : ''),
         sort: user.first_name + user.last_name
       };
     }).sort(function (a, b) { return a.sort.localeCompare(b.sort); });
@@ -29,26 +27,26 @@
     var editing = !!log;
     log = log || null;
     var me = Auth.current();
-    var defaultUser = log ? log.performed_by : (me ? me.user_id : '');
+    var defaultUser = log ? log.technician_id : (me && window.Auth.isTechnician() ? me.user_id : '');
 
     var modal = UI.modal({
       eyebrow: editing ? 'Edit maintenance log' : 'New maintenance log',
       title: editing ? 'Service on ' + DB.unitSerial(log.unit_id) : 'Record maintenance work',
-      description: 'A log belongs to one generation unit and is performed by one user.',
+      description: 'A log belongs to one generation unit and names the technician who did the work.',
       body: '<form id="log-form" novalidate><div class="form-grid">' +
         UI.field({ formId: 'lf', label: 'Unit', name: 'unit_id', type: 'select', required: true, wide: true,
           options: unitOptions(), value: log ? log.unit_id : '', placeholder: 'Choose the unit worked on…',
           hint: 'FK: maintenance_log.unit_id → generation_unit' }) +
         UI.field({ formId: 'lf', label: 'Service date', name: 'service_date', type: 'date', required: true,
           value: log ? log.service_date : UI.todayISO() }) +
-        UI.field({ formId: 'lf', label: 'Performed by', name: 'performed_by', type: 'select', required: true,
-          options: userOptions(), value: defaultUser, placeholder: 'Choose the user…',
-          hint: 'Your account is selected by default.' }) +
+        UI.field({ formId: 'lf', label: 'Technician', name: 'technician_id', type: 'select', required: true,
+          options: technicianOptions(defaultUser), value: defaultUser, placeholder: 'Choose the technician…',
+          hint: 'FK: maintenance_log.technician_id → users' }) +
         UI.field({ formId: 'lf', label: 'Cost (USD)', name: 'cost_usd', type: 'number', required: true,
           min: '0', step: '0.01', value: log ? log.cost_usd : '0' }) +
         UI.field({ formId: 'lf', label: 'Work status', name: 'work_status', type: 'select', required: true,
-          options: STATUS_OPTIONS, value: log ? log.work_status : 'scheduled' }) +
-        UI.field({ formId: 'lf', label: 'Issue notes', name: 'issue_notes', type: 'textarea', required: true, wide: true,
+          options: STATUS_OPTIONS, value: log ? log.work_status : 'Pending' }) +
+        UI.field({ formId: 'lf', label: 'Issue notes', name: 'issue_notes', type: 'textarea', wide: true,
           rows: 4, value: log ? log.issue_notes : '', placeholder: 'What was wrong, what was done, what is still outstanding?' }) +
       '</div></form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
@@ -65,32 +63,28 @@
       var ok = true;
       if (!values.unit_id) { UI.setError(form, 'unit_id', 'Pick the unit this work was done on.'); ok = false; }
       if (!values.service_date) { UI.setError(form, 'service_date', 'Choose the service date.'); ok = false; }
-      if (!values.performed_by) { UI.setError(form, 'performed_by', 'Choose who performed the work.'); ok = false; }
+      if (!values.technician_id) { UI.setError(form, 'technician_id', 'Choose the technician who did the work.'); ok = false; }
       var cost = Number(values.cost_usd);
       if (values.cost_usd === '' || isNaN(cost) || cost < 0) {
         UI.setError(form, 'cost_usd', 'Enter a cost of zero or more.'); ok = false;
       }
       if (!values.work_status) { UI.setError(form, 'work_status', 'Choose a work status.'); ok = false; }
-      if (!values.issue_notes.trim()) { UI.setError(form, 'issue_notes', 'Add a short note describing the work.'); ok = false; }
       if (!ok) { UI.focusFirstError(form); return; }
 
       var payload = {
-        unit_id: Number(values.unit_id), // FK: maintenance_log.unit_id → generation_unit
+        unit_id: Number(values.unit_id),
         service_date: values.service_date,
-        performed_by: Number(values.performed_by), // FK: maintenance_log.performed_by → users
+        technician_id: Number(values.technician_id),
         cost_usd: cost,
         work_status: values.work_status,
-        issue_notes: values.issue_notes.trim()
+        issue_notes: values.issue_notes.trim() || null
       };
-      if (editing) {
-        DB.update('maintenance_log', log.log_id, payload);
-        UI.toast('Maintenance log updated.');
-      } else {
-        DB.insert('maintenance_log', payload);
-        UI.toast('Maintenance log added.');
-      }
-      modal.close();
-      window.Router.refresh();
+      UI.save(modal, form, function () {
+        return editing ? DB.update('maintenance_log', log.log_id, payload) : DB.insert('maintenance_log', payload);
+      }, function () {
+        UI.toast(editing ? 'Maintenance log updated.' : 'Maintenance log added.');
+        window.Router.refresh();
+      });
     });
   }
 
@@ -99,14 +93,14 @@
     UI.confirm({
       eyebrow: 'Delete maintenance log',
       title: 'Delete this maintenance record?',
-      message: UI.fmtDate(log.service_date) + ' · ' + DBUnit(log.unit_id).serial_number + ' · ' + log.issue_notes,
+      message: UI.fmtDate(log.service_date) + ' · ' + DBUnit(log.unit_id).serial_number + (log.issue_notes ? ' · ' + log.issue_notes : ''),
       detail: 'No other table points to maintenance_log, so this record can be removed on its own.',
       confirmLabel: 'Delete log', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('maintenance_log', log.log_id);
-      UI.toast('Maintenance log deleted.', 'warn');
-      window.Router.refresh();
+      UI.run(window.DB.remove('maintenance_log', log.log_id), 'Maintenance log deleted.', 'warn', function () {
+        window.Router.refresh();
+      });
     });
   }
 
@@ -136,7 +130,7 @@
     var siteById = {};
     Auth.visibleSites().forEach(function (s) { siteById[s.site_id] = s; });
     var totalCost = logs.reduce(function (sum, log) { return sum + Number(log.cost_usd); }, 0);
-    var openWork = logs.filter(function (log) { return log.work_status !== 'completed' && log.work_status !== 'cancelled'; }).length;
+    var openWork = logs.filter(function (log) { return log.work_status === 'Pending' || log.work_status === 'In Progress'; }).length;
 
     if (state.unit !== 'all' && !units.some(function (u) { return String(u.unit_id) === String(state.unit); })) {
       state.unit = 'all';
@@ -154,8 +148,8 @@
         '<td class="mono">' + UI.fmtDate(log.service_date) + '</td>' +
         '<td><a class="row-link mono" href="#/units/' + log.unit_id + '">' + UI.esc(unit ? unit.serial_number : 'Unknown unit') + '</a>' +
           '<div class="cell-note">' + UI.esc(site ? site.site_name : '—') + '</div></td>' +
-        '<td class="issue-cell">' + UI.esc(log.issue_notes) + '</td>' +
-        '<td>' + UI.esc(DB.userName(log.performed_by)) + '</td>' +
+        '<td class="issue-cell">' + (log.issue_notes ? UI.esc(log.issue_notes) : '<span class="muted">—</span>') + '</td>' +
+        '<td>' + UI.esc(DB.userName(log.technician_id)) + '</td>' +
         '<td class="num">' + UI.money(log.cost_usd) + '</td>' +
         '<td>' + UI.workStatusMark(log.work_status) + '</td>' +
         (Auth.canWrite('maintenance') ? '<td class="cell-actions">' +
@@ -169,7 +163,7 @@
       section: 'Maintenance log',
       title: 'Maintenance log',
       description: UI.plural(logs.length, 'service record') + ' · ' + UI.money(totalCost) + ' recorded · ' +
-        openWork + ' still open or scheduled',
+        openWork + ' pending or in progress',
       actions: Auth.canWrite('maintenance') ? '<button type="button" class="btn btn--primary" id="new-log">Add log</button>' : ''
     });
 
@@ -188,13 +182,13 @@
     '</div>';
 
     html += '<div class="panel"><div class="table-wrap"><table class="table--ledger">' +
-      '<caption class="sr-only">Maintenance logs with unit, performed-by user and status</caption>' +
+      '<caption class="sr-only">Maintenance logs with unit, technician and status</caption>' +
       '<thead><tr><th scope="col">Service date</th><th scope="col">Unit / site</th><th scope="col">Issue</th>' +
-      '<th scope="col">Performed by</th><th scope="col" class="num">Cost</th><th scope="col">Status</th>' +
+      '<th scope="col">Technician</th><th scope="col" class="num">Cost</th><th scope="col">Status</th>' +
       (Auth.canWrite('maintenance') ? '<th scope="col"></th>' : '') + '</tr></thead>' +
       '<tbody id="log-rows">' + (rows || '<tr data-empty><td colspan="7" class="table-empty">No maintenance recorded for this unit yet.</td></tr>') + '</tbody>' +
     '</table></div></div>' +
-    '<p class="page-footnote">performed_by points at users, unit_id points at generation_unit. Both parents must exist, ' +
+    '<p class="page-footnote">technician_id points at users, unit_id points at generation_unit. Both parents must exist, ' +
       'and the add form picks them from their source tables rather than accepting free text.</p>';
 
     root.innerHTML = html;

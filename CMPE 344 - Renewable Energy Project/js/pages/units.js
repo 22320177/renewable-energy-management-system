@@ -1,15 +1,10 @@
-/* Generation units — filters, detail, create/edit. */
 (function () {
   'use strict';
 
   window.Pages = window.Pages || {};
 
   var state = { site: 'all', source: 'all', q: '' };
-  var SOURCES = [
-    { value: 'solar', label: 'Solar' },
-    { value: 'wind', label: 'Wind' },
-    { value: 'hydro', label: 'Hydro' }
-  ];
+  var SOURCES = window.UI.SOURCE_OPTIONS;
 
   function siteOptions(selected) {
     return window.Auth.visibleSites().sort(function (a, b) { return a.site_name.localeCompare(b.site_name); })
@@ -27,19 +22,19 @@
     var modal = UI.modal({
       eyebrow: editing ? 'Edit generation unit' : 'New generation unit',
       title: editing ? unit.serial_number : 'Add a unit to a site',
-      description: 'Every unit must belong to exactly one site. Serial numbers are unique in this demo.',
+      description: 'Every unit belongs to exactly one site. Serial numbers must be unique (uq_generation_unit_serial).',
       body: '<form id="unit-form" novalidate><div class="form-grid">' +
         UI.field({ formId: 'uf', label: 'Site', name: 'site_id', type: 'select', required: true, wide: true,
           options: siteOptions(), value: defaultSite, placeholder: 'Choose the parent site…',
           hint: 'FK: generation_unit.site_id → energy_site' }) +
         UI.field({ formId: 'uf', label: 'Source type', name: 'source_type', type: 'select', required: true,
-          options: SOURCES, value: unit ? unit.source_type : 'solar' }) +
+          options: SOURCES, value: unit ? unit.source_type : 'Solar' }) +
         UI.field({ formId: 'uf', label: 'Rated power (kW)', name: 'rated_power_kw', type: 'number', required: true,
-          min: '0.1', step: '0.1', value: unit ? unit.rated_power_kw : '', placeholder: '92.5' }) +
+          min: '0.01', step: '0.01', value: unit ? unit.rated_power_kw : '', placeholder: '500' }) +
         UI.field({ formId: 'uf', label: 'Serial number', name: 'serial_number', type: 'text', required: true,
-          mono: true, value: unit ? unit.serial_number : '', placeholder: 'SF-PV-2601-0001' }) +
+          mono: true, value: unit ? unit.serial_number : '', placeholder: 'SOL-ALM-0003' }) +
         UI.field({ formId: 'uf', label: 'Install year', name: 'install_year', type: 'number', required: true,
-          min: '1990', max: String(new Date().getFullYear() + 1), step: '1',
+          min: '1990', max: '2100', step: '1',
           value: unit ? unit.install_year : new Date().getFullYear() }) +
       '</div></form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
@@ -69,37 +64,25 @@
         if (duplicate) { UI.setError(form, 'serial_number', 'That serial number is already registered.'); ok = false; }
       }
       var year = Number(values.install_year);
-      if (!year || year < 1990 || year > new Date().getFullYear() + 1) {
-        UI.setError(form, 'install_year', 'Enter a plausible install year.'); ok = false;
-      }
-      if (editing && Number(values.site_id) !== unit.site_id) {
-        var oldSiblings = DB.getAll('generation_unit').filter(function (other) {
-          return other.unit_id !== unit.unit_id && other.site_id === unit.site_id;
-        });
-        if (!oldSiblings.length) {
-          UI.setError(form, 'site_id', 'This is the only unit at its current site. Add another unit there before moving it.');
-          ok = false;
-        }
+      if (!year || year < 1990 || year > 2100) {
+        UI.setError(form, 'install_year', 'Install year must be between 1990 and 2100.'); ok = false;
       }
       if (!ok) { UI.focusFirstError(form); return; }
 
       var payload = {
-        site_id: Number(values.site_id), // FK: generation_unit.site_id → energy_site
+        site_id: Number(values.site_id),
         source_type: values.source_type,
         rated_power_kw: power,
         serial_number: serial,
         install_year: year
       };
-      if (editing) {
-        DB.update('generation_unit', unit.unit_id, payload);
-        UI.toast('Unit updated.');
-      } else {
-        DB.insert('generation_unit', payload);
-        UI.toast('Generation unit added.');
-      }
-      modal.close();
-      if (opts.onSaved) opts.onSaved();
-      else window.Router.refresh();
+      UI.save(modal, form, function () {
+        return editing ? DB.update('generation_unit', unit.unit_id, payload) : DB.insert('generation_unit', payload);
+      }, function () {
+        UI.toast(editing ? 'Unit updated.' : 'Generation unit added.');
+        if (opts.onSaved) opts.onSaved();
+        else window.Router.refresh();
+      });
     });
   }
 
@@ -114,17 +97,6 @@
       });
       return;
     }
-    var siblings = window.DB.getAll('generation_unit').filter(function (other) {
-      return other.unit_id !== unit.unit_id && other.site_id === unit.site_id;
-    });
-    if (!siblings.length) {
-      UI.blocked({
-        title: 'This is the site’s only generation unit',
-        message: 'Every site must keep at least one unit. Add another unit to this site before deleting this one.',
-        children: []
-      });
-      return;
-    }
     UI.confirm({
       eyebrow: 'Delete unit',
       title: 'Delete ' + unit.serial_number + '?',
@@ -132,9 +104,9 @@
       confirmLabel: 'Delete unit', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('generation_unit', unit.unit_id);
-      UI.toast('Generation unit deleted.', 'warn');
-      window.Router.navigate('#/units');
+      UI.run(window.DB.remove('generation_unit', unit.unit_id), 'Generation unit deleted.', 'warn', function () {
+        window.Router.navigate('#/units');
+      });
     });
   }
 
@@ -168,7 +140,7 @@
       return '<tr data-unit-row data-name="' + UI.esc((unit.serial_number + ' ' + (site ? site.site_name + ' ' + site.city : '')).toLowerCase()) +
         '" data-site="' + unit.site_id + '" data-source="' + UI.esc(unit.source_type) + '">' +
         '<td><a class="row-link mono" href="#/units/' + unit.unit_id + '">' + UI.esc(unit.serial_number) + '</a></td>' +
-        '<td><span class="source-tag source-tag--' + UI.esc(unit.source_type) + '">' + UI.sourceLabel(unit.source_type) + '</span></td>' +
+        '<td><span class="' + UI.sourceClass(unit.source_type) + '">' + UI.sourceLabel(unit.source_type) + '</span></td>' +
         '<td class="num">' + UI.num(unit.rated_power_kw, 1) + '</td>' +
         '<td><a class="text-link" href="#/sites/' + unit.site_id + '">' + UI.esc(site ? site.site_name : 'Unknown site') + '</a>' +
           '<div class="cell-note">' + UI.esc(site ? site.city : '') + '</div></td>' +
@@ -265,7 +237,7 @@
     var exported = readings.reduce(function (sum, r) { return sum + Number(r.exported_kwh); }, 0);
     var co2 = generated * DB.CO2_FACTOR;
     var siteCapacity = site ? DB.siteCapacity(site.site_id) : 0;
-    var share = siteCapacity ? (unit.rated_power_kw / siteCapacity) * 100 : 0;
+    var share = siteCapacity ? (Number(unit.rated_power_kw) / siteCapacity) * 100 : 0;
     var latest = readings.length ? readings[readings.length - 1].reading_time : null;
     var recent = readings.slice(-10).reverse();
 
@@ -283,8 +255,8 @@
 
     html += '<div class="stat-band">' +
       '<div class="stat-band__item"><span class="stat-band__label">Rated power</span><span class="stat-band__value">' + UI.num(unit.rated_power_kw, 1) + '<small> kW</small></span></div>' +
-      '<div class="stat-band__item"><span class="stat-band__label">Generated, 30 days</span><span class="stat-band__value">' + UI.num(generated / 1000, 1) + '<small> MWh</small></span></div>' +
-      '<div class="stat-band__item"><span class="stat-band__label">Exported, 30 days</span><span class="stat-band__value">' + UI.num(exported / 1000, 1) + '<small> MWh</small></span></div>' +
+      '<div class="stat-band__item"><span class="stat-band__label">Generated, all readings</span><span class="stat-band__value">' + UI.num(generated / 1000, 1) + '<small> MWh</small></span></div>' +
+      '<div class="stat-band__item"><span class="stat-band__label">Exported, all readings</span><span class="stat-band__value">' + UI.num(exported / 1000, 1) + '<small> MWh</small></span></div>' +
       '<div class="stat-band__item"><span class="stat-band__label">CO₂ saved' + UI.calc('generated_kwh × 0.42') + '</span><span class="stat-band__value">' + UI.num(co2 / 1000, 1) + '<small> t</small></span></div>' +
       '<div class="stat-band__item"><span class="stat-band__label">Open alerts</span><span class="stat-band__value ' + (openAlerts.length ? 'is-warn' : '') + '">' + openAlerts.length + '</span></div>' +
     '</div>';
@@ -300,7 +272,7 @@
     var logRows = logs.map(function (log) {
       return '<tr><td class="mono">' + UI.fmtDate(log.service_date) + '</td>' +
         '<td>' + UI.esc(log.issue_notes) + '</td>' +
-        '<td>' + UI.esc(DB.userName(log.performed_by)) + '</td>' +
+        '<td>' + UI.esc(DB.userName(log.technician_id)) + '</td>' +
         '<td class="num">' + UI.money(log.cost_usd) + '</td>' +
         '<td>' + UI.workStatusMark(log.work_status) + '</td></tr>';
     }).join('');
@@ -322,7 +294,7 @@
           '<span class="panel__meta">' + UI.plural(logs.length, 'log') + '</span></div>' +
         '<div class="table-wrap"><table class="table--ledger">' +
           '<caption class="sr-only">Maintenance history for ' + UI.esc(unit.serial_number) + '</caption>' +
-          '<thead><tr><th scope="col">Service date</th><th scope="col">Issue</th><th scope="col">Performed by</th>' +
+          '<thead><tr><th scope="col">Service date</th><th scope="col">Issue</th><th scope="col">Technician</th>' +
           '<th scope="col" class="num">Cost</th><th scope="col">Status</th></tr></thead>' +
           '<tbody>' + (logRows || '<tr><td colspan="5" class="table-empty">No maintenance recorded for this unit yet.</td></tr>') + '</tbody>' +
         '</table></div>' +
@@ -334,7 +306,7 @@
             '<span class="attention-list__time mono">' + UI.fmtDateTime(alert.triggered_at) + '</span></span>' +
             '<span class="attention-list__msg">' + UI.esc(alert.alert_message) + '</span>' +
             '<span class="attention-list__meta">' + (alert.is_resolved ? 'Resolved' : 'Open') + '</span></li>';
-        }).join('') + '</ul>' : UI.empty('No alerts on this unit', 'Nothing has been triggered here in the demo dataset.')) +
+        }).join('') + '</ul>' : UI.empty('No alerts on this unit', 'No system_alert rows point to this unit.')) +
       '</section>' +
     '</div><aside class="detail-aside">' +
       '<section class="panel panel--pad">' +
@@ -343,7 +315,7 @@
         '<dl class="meta-list">' +
           '<div><dt>Owner</dt><dd>' + UI.esc(owner ? owner.first_name + ' ' + owner.last_name : '—') + '</dd></div>' +
           '<div><dt>City</dt><dd>' + UI.esc(site ? site.city : '—') + '</dd></div>' +
-          '<div><dt>Coordinates</dt><dd class="mono">' + UI.esc(site ? site.gps_coords : '—') + '</dd></div>' +
+          '<div><dt>Coordinates</dt><dd class="mono">' + UI.esc(site && site.gps_coords ? site.gps_coords : '—') + '</dd></div>' +
           '<div><dt>Site status</dt><dd>' + (site ? UI.siteStatusMark(site.status) : '—') + '</dd></div>' +
           '<div><dt>Unit share of site</dt><dd>' + UI.num(share, 1) + '%</dd></div>' +
         '</dl>' +

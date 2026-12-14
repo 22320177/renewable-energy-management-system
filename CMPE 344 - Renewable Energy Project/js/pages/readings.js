@@ -1,4 +1,3 @@
-/* Readings page — unit/date filters, SVG chart and raw ledger. */
 (function () {
   'use strict';
 
@@ -24,7 +23,7 @@
     var editing = !!opts.reading;
     var reading = opts.reading || null;
     var defaultUnit = opts.unitId || (reading ? reading.unit_id : state.unitId);
-    var defaultTime = reading ? reading.reading_time : (UI.todayISO() + 'T12:00');
+    var defaultTime = reading ? reading.reading_time : (UI.todayISO() + 'T12:00:00');
 
     var modal = UI.modal({
       eyebrow: editing ? 'Edit reading' : 'New reading',
@@ -34,14 +33,16 @@
         UI.field({ formId: 'rf', label: 'Unit', name: 'unit_id', type: 'select', required: true, wide: true,
           options: unitOptions(), value: defaultUnit, placeholder: 'Choose a unit…',
           hint: 'FK: energy_reading.unit_id → generation_unit. unit_id is also part of the primary key.' }) +
-        UI.field({ formId: 'rf', label: 'Reading time', name: 'reading_time', type: 'datetime-local', required: true,
+        UI.field({ formId: 'rf', label: 'Reading time', name: 'reading_time', type: 'datetime-local', required: true, step: '1',
           value: defaultTime, wide: true, hint: 'Forms the other half of the composite primary key.' }) +
         UI.field({ formId: 'rf', label: 'Generated (kWh)', name: 'generated_kwh', type: 'number', required: true,
-          min: '0', step: '0.1', value: reading ? reading.generated_kwh : '' }) +
+          min: '0', step: '0.001', value: reading ? reading.generated_kwh : '' }) +
         UI.field({ formId: 'rf', label: 'Exported (kWh)', name: 'exported_kwh', type: 'number', required: true,
-          min: '0', step: '0.1', value: reading ? reading.exported_kwh : '' }) +
-        UI.field({ formId: 'rf', label: 'Temperature (°C)', name: 'temperature_c', type: 'number', required: true,
-          min: '-20', max: '60', step: '0.1', value: reading ? reading.temperature_c : '' }) +
+          min: '0', step: '0.001', value: reading ? reading.exported_kwh : '',
+          hint: 'Cannot be more than generated (ck_energy_reading_export_le_gen).' }) +
+        UI.field({ formId: 'rf', label: 'Temperature (°C)', name: 'temperature_c', type: 'number',
+          min: '-60', max: '150', step: '0.01', value: reading && reading.temperature_c != null ? reading.temperature_c : '',
+          hint: 'Optional.' }) +
       '</div></form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
         '<button type="submit" class="btn btn--primary" form="reading-form">' + (editing ? 'Save changes' : 'Add reading') + '</button>'
@@ -59,7 +60,7 @@
       if (!values.reading_time) { UI.setError(form, 'reading_time', 'Choose a date and time.'); ok = false; }
       var generated = Number(values.generated_kwh);
       var exported = Number(values.exported_kwh);
-      var temperature = Number(values.temperature_c);
+      var temperature = values.temperature_c === '' ? null : Number(values.temperature_c);
       if (values.generated_kwh === '' || isNaN(generated) || generated < 0) {
         UI.setError(form, 'generated_kwh', 'Enter generated energy as zero or more.'); ok = false;
       }
@@ -68,12 +69,13 @@
       } else if (exported > generated) {
         UI.setError(form, 'exported_kwh', 'Exported energy cannot exceed generated energy.'); ok = false;
       }
-      if (values.temperature_c === '' || isNaN(temperature) || temperature < -20 || temperature > 60) {
-        UI.setError(form, 'temperature_c', 'Enter a temperature between -20 and 60 °C.'); ok = false;
+      if (temperature !== null && (isNaN(temperature) || temperature < -60 || temperature > 150)) {
+        UI.setError(form, 'temperature_c', 'Enter a temperature between -60 and 150 °C, or leave it empty.'); ok = false;
       }
+      var newTime = DB.normTime(values.reading_time);
       if (values.unit_id && values.reading_time) {
         var duplicate = DB.getAll('energy_reading').some(function (other) {
-          var sameKey = String(other.unit_id) === String(values.unit_id) && other.reading_time === values.reading_time;
+          var sameKey = String(other.unit_id) === String(values.unit_id) && other.reading_time === newTime;
           var isSelf = editing && String(other.unit_id) === String(reading.unit_id) && other.reading_time === reading.reading_time;
           return sameKey && !isSelf;
         });
@@ -86,24 +88,23 @@
 
       var payload = {
         unit_id: Number(values.unit_id),
-        reading_time: values.reading_time,
+        reading_time: newTime,
         generated_kwh: generated,
         exported_kwh: exported,
         temperature_c: temperature
       };
-      if (editing) {
-        DB.update('energy_reading', DB.keyOf('energy_reading', reading), payload);
-        UI.toast('Reading updated.');
-      } else {
-        DB.insert('energy_reading', payload);
-        UI.toast('Reading added.');
-      }
-      modal.close();
-      state.unitId = payload.unit_id;
-      state.from = payload.reading_time.slice(0, 10);
-      state.to = payload.reading_time.slice(0, 10);
-      if (opts.onSaved) opts.onSaved();
-      else window.Router.navigate('#/readings?unit=' + payload.unit_id + '&from=' + state.from + '&to=' + state.to);
+      UI.save(modal, form, function () {
+        return editing
+          ? DB.update('energy_reading', DB.keyOf('energy_reading', reading), payload)
+          : DB.insert('energy_reading', payload);
+      }, function () {
+        UI.toast(editing ? 'Reading updated.' : 'Reading added.');
+        state.unitId = payload.unit_id;
+        state.from = payload.reading_time.slice(0, 10);
+        state.to = payload.reading_time.slice(0, 10);
+        if (opts.onSaved) opts.onSaved();
+        else window.Router.navigate('#/readings?unit=' + payload.unit_id + '&from=' + state.from + '&to=' + state.to);
+      });
     });
   }
 
@@ -117,9 +118,9 @@
       confirmLabel: 'Delete reading', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      window.DB.remove('energy_reading', window.DB.keyOf('energy_reading', reading));
-      UI.toast('Reading deleted.', 'warn');
-      window.Router.refresh();
+      UI.run(window.DB.remove('energy_reading', window.DB.keyOf('energy_reading', reading)), 'Reading deleted.', 'warn', function () {
+        window.Router.refresh();
+      });
     });
   }
 
@@ -164,7 +165,7 @@
       num: '04',
       section: 'Readings',
       title: 'Readings',
-      description: 'Daily output for one unit at a time · composite key (unit_id, reading_time) · ' + all.length + ' readings on file',
+      description: 'Output for one unit at a time · composite key (unit_id, reading_time) · ' + all.length + ' readings on file',
       actions: Auth.canWrite('readings')
         ? '<button type="button" class="btn btn--primary" id="new-reading">Add reading</button>' : ''
     });
@@ -198,8 +199,8 @@
         '<div class="chart-legend"><span class="legend__key"><span class="legend__swatch legend__swatch--bar"></span>Generated</span>' +
         '<span class="legend__key"><span class="legend__swatch legend__swatch--line"></span>Exported</span></div></div>' +
       '<div id="reading-chart" class="chart-host"></div>' +
-      '<p class="chart-note">Bars show daily generated kWh; the amber line tracks exported kWh. Hover a bar or point for its value. ' +
-        'Readings are stored per unit, never averaged.</p>' +
+      '<p class="chart-note">Bars show generated kWh per day (all readings on that day added up); the amber line tracks exported kWh. ' +
+        'Hover a bar or point for its value.</p>' +
     '</section>';
 
     var tableRows = rows.slice().reverse().map(function (reading) {
@@ -274,8 +275,6 @@
       });
     });
 
-    // Deep link from a unit record: open the add form once, then clean the URL
-    // so a refresh doesn't reopen it.
     if (ctx.query.add === '1' && Auth.canWrite('readings')) {
       openForm({ unitId: unit.unit_id, onSaved: function () {
         window.Router.navigate('#/readings?unit=' + state.unitId + '&from=' + state.from + '&to=' + state.to);
