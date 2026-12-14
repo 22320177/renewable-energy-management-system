@@ -24,10 +24,11 @@ maintenance, alerts, billing, users and user groups.
 2. Open **SQL Editor** and run, in this order:
    1. `create_tables.sql`
    2. `insert_data.sql`
-   3. `interface_setup.sql`
+   3. the backend scripts (views, functions, procedures, triggers), once they exist
+   4. `interface_setup.sql`
 
-   Run `interface_setup.sql` again whenever the first two are run again, because they drop and
-   refill the tables.
+   `create_tables.sql` drops and refills the tables, so whenever it is run again, run the others
+   again in the same order.
 3. Open **Project Settings → API** and copy the **Project URL** and the **anon public** key into
    `CMPE 344 - Renewable Energy Project/js/supabase-config.js`:
 
@@ -94,6 +95,7 @@ The role comes from `user_group.access_level`: 5 = administrator, 3–4 = techni
 | Maintenance | read/write | read/write | own units, read | — |
 | Alerts | read/write | read/write | own units, read | — |
 | Billing | read/write | — | — | own bills, read |
+| Reports | read | read | — | — |
 | Users & groups | read/write | — | — | — |
 | Schema | read | read | read | read |
 
@@ -116,6 +118,13 @@ client.from('energy_bill').update(patch).eq('bill_id', 3).select();
 client.from('energy_reading').delete().eq('unit_id', 1).eq('reading_time', '2026-06-15T08:00:00').select();
 ```
 
+Database functions are called the same way:
+
+```js
+// SELECT fn_resolve_unit_alerts(6)
+client.rpc('fn_resolve_unit_alerts', { p_unit_id: 6 });
+```
+
 If the database rejects a change (a `CHECK`, `UNIQUE` or `FOREIGN KEY` constraint, for example),
 the form stays open and shows the reason with the constraint name, such as
 `uq_generation_unit_serial`. The forms also check the same rules before sending, so most
@@ -124,6 +133,39 @@ mistakes are caught early.
 New rows are inserted without an ID, so PostgreSQL's identity columns assign `site_id`,
 `unit_id` and the others. **Reload data** in the sidebar reads all tables again, to show changes
 made by other people or in the SQL Editor.
+
+### What the interface expects from the backend
+
+The interface already has the screens and buttons for the backend part. Each one starts working as
+soon as the database object with this exact name exists; until then it shows a short "not created
+yet" message instead of an error.
+
+| Name | Kind | Arguments → result | Used by |
+|---|---|---|---|
+| `v_report_site_capacity` | View | any columns | Reports page |
+| `v_report_unit_output` | View | any columns | Reports page |
+| `v_report_units_above_average` | View | any columns | Reports page |
+| `v_report_technician_workload` | View | any columns | Reports page |
+| `v_report_open_alerts` | View | any columns | Reports page |
+| `v_report_customer_billing` | View | any columns | Reports page |
+| `v_report_users_per_group` | View | any columns | Reports page |
+| `fn_resolve_unit_alerts` | Function | `(p_unit_id INTEGER)` → `INTEGER`, number of alerts resolved | Generation unit page: **Resolve all open alerts** |
+| `fn_mark_overdue_bills` | Function | `(p_as_of DATE)` → `INTEGER`, number of bills changed | Billing page: **Mark overdue bills** |
+
+The Reports page shows whatever columns a view returns, with a bar next to `total_rated_kw`,
+`total_generated_kwh`, `total_cost_usd` or `total_billed_usd` when the view has that column.
+Column names ending in `_usd`, `_kwh`, `_kw`, `_pct` or `_at` are formatted as money, energy,
+power, percentages or dates. To use other view names, change the list at the top of
+`js/pages/reports.js`.
+
+Triggers need nothing from the interface. After a reading is added, the Readings page reloads
+the alerts, so an alert created by a trigger shows up straight away.
+
+A function the interface calls can be a wrapper around a procedure: a procedure cannot be called
+from the browser, but a function can `CALL` it and return the result.
+
+`interface_setup.sql` lets the interface read every view and call every function in the `public`
+schema, including ones created after it ran.
 
 ### Calculated values (not stored)
 
@@ -142,13 +184,13 @@ CMPE 344 - Renewable Energy Project/
   css/                   Styles
   js/
     supabase-config.js   Supabase URL and anon key
-    db.js                Database connection: loading, insert, update, delete, error messages
+    db.js                Database connection: loading, insert, update, delete, functions, views, errors
     auth.js              Sign-in with bcrypt, and what each group can do
     ui.js                Formatting, forms, dialogs, allowed values from the CHECK constraints
     charts.js            SVG charts
     router.js            Page navigation and the access check
     pages/               One file per page: overview, sites, units, readings,
-                         maintenance, alerts, billing, admin (users & groups), schema
+                         maintenance, alerts, billing, reports, admin (users & groups), schema
 ```
 
 ## Limitations

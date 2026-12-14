@@ -120,7 +120,8 @@
           '<div class="cap-list">' + (capacityBars || '<p class="muted">No sites in scope.</p>') + '</div>' +
           '<div class="spark-block">' +
             '<div class="spark-block__head"><span>Generation per day, latest 30 days with readings</span><span class="mono">' + UI.num(sparkTotal / 1000, 1) + ' MWh</span></div>' +
-            window.Charts.sparkline(sparkValues, { width: 720, height: 62 }) +
+            (sparkValues.length >= 3 ? window.Charts.sparkline(sparkValues, { width: 720, height: 62 })
+              : '<p class="muted spark-empty">Not enough days of readings to draw a trend yet.</p>') +
           '</div>' +
         '</section>' +
         '<div class="overview-side">' +
