@@ -9,6 +9,7 @@ maintenance, alerts, billing, users and user groups.
 | File | What it is |
 |---|---|
 | `create_tables.sql` | DDL: the eight tables, keys and constraints |
+| `views.sql, functions.sql, triggers.sql, procedures_with cursors.sql` | DDL: the relevant views, functions, procedures & triggers|
 | `insert_data.sql` | DML: sample data |
 | `update_data.sql`, `delete_data.sql` | DML: update and delete examples |
 | `test_database.sql` | Checks and queries over the finished database |
