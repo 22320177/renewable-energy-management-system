@@ -24,7 +24,7 @@ maintenance, alerts, billing, users and user groups.
 2. Open **SQL Editor** and run, in this order:
    1. `create_tables.sql`
    2. `insert_data.sql`
-   3. the backend scripts (views, functions, procedures, triggers), once they exist
+   3. the backend scripts (views.sql, functions.sql, procedures_with_cursors.sql, triggers.sql)
    4. `interface_setup.sql`
 
    `create_tables.sql` drops and refills the tables, so whenever it is run again, run the others
