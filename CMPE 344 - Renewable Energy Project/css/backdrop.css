@@ -1,0 +1,65 @@
+/* backdrop.css — faint route-specific line drawings behind the console. */
+
+.page-backdrop {
+  --backdrop-line: rgba(31, 42, 35, 0.075);
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 20%, rgba(0, 0, 0, 0.18) 45%, #000 72%);
+  mask-image: linear-gradient(100deg, transparent 20%, rgba(0, 0, 0, 0.18) 45%, #000 72%);
+}
+
+.page-backdrop__layer {
+  position: absolute;
+  right: -7vw;
+  bottom: -5vh;
+  width: clamp(560px, 52vw, 900px);
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+  will-change: opacity;
+}
+.page-backdrop__layer.is-visible { opacity: 1; }
+
+.page-backdrop svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.page-backdrop svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Content sits above the fixed drawing. */
+.app-shell {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 700px) {
+  .page-backdrop {
+    --backdrop-line: rgba(31, 42, 35, 0.055);
+    -webkit-mask-image: linear-gradient(100deg, transparent 12%, rgba(0, 0, 0, 0.2) 40%, #000 74%);
+    mask-image: linear-gradient(100deg, transparent 12%, rgba(0, 0, 0, 0.2) 40%, #000 74%);
+  }
+  .page-backdrop__layer {
+    right: -24vw;
+    bottom: 1vh;
+    width: 74vw;
+  }
+  .page-backdrop svg { stroke-width: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-backdrop__layer {
+    transition: none;
+  }
+}
+
+@media print {
+  .page-backdrop {
+    display: none !important;
+  }
+}
