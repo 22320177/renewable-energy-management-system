@@ -1,19 +1,23 @@
+/* Billing — bills per user and month, derived net payable, print invoice. */
 (function () {
   'use strict';
 
   window.Pages = window.Pages || {};
 
   var state = { month: 'all', status: 'all' };
-  var STATUS_OPTIONS = window.UI.PAYMENT_STATUS_OPTIONS;
+  var STATUS_OPTIONS = [
+    { value: 'Paid', label: 'Paid' },
+    { value: 'Unpaid', label: 'Unpaid'  },
+    { value: 'Overdue', label: 'Overdue' },
+    { value: 'Partially Paid', label: 'Partially Paid' }
+  ];
 
-  function customerOptions(currentId) {
-    return window.DB.getAll('users').filter(function (user) {
+  function userOptions(selected) {
+    return window.DB.getAll('users').map(function (user) {
       var group = window.DB.getById('user_group', user.group_id);
-      return (group && window.Auth.roleFor(group.access_level) === 'customer') || String(user.user_id) === String(currentId);
-    }).map(function (user) {
       return {
         value: user.user_id,
-        label: user.first_name + ' ' + user.last_name + ' · ' + user.username,
+        label: user.first_name + ' ' + user.last_name + ' · ' + (group ? window.UI.accessLevelLabel(group.access_level) : ''),
         sort: user.last_name + user.first_name
       };
     }).sort(function (a, b) { return a.sort.localeCompare(b.sort); });
@@ -21,10 +25,15 @@
 
   function previewHtml(bill) {
     var DB = window.DB, UI = window.UI;
-    return '<div class="bill-preview__row"><span>' + UI.num(bill.consumed_kwh, 2) + ' kWh × $' + Number(bill.rate_per_kwh || 0).toFixed(4) + '</span>' +
-        '<span class="mono"></span></div>' +
-      '<div class="bill-preview__row bill-preview__row--net"><span>Amount due ' + UI.calc('consumed_kwh × rate_per_kwh') + '</span>' +
-        '<span class="mono">' + UI.money(DB.billTotal(bill)) + '</span></div>';
+    var exportKwh = DB.billExportKwh(bill);
+    var usage = DB.billUsageCharge(bill);
+    var credit = DB.billExportCredit(bill);
+    var net = DB.billNet(bill);
+    return '<div class="bill-preview__row"><span>Consumption charge</span><span class="mono">' + UI.money(usage) + '</span></div>' +
+      '<div class="bill-preview__row"><span>Export credit <span class="cell-note mono">' + UI.num(exportKwh, 1) + ' kWh × $' + DB.EXPORT_TARIFF.toFixed(2) + '</span></span>' +
+        '<span class="mono">−' + UI.money(credit) + '</span></div>' +
+      '<div class="bill-preview__row bill-preview__row--net"><span>Net payable ' + UI.calc('consumed_kwh × rate − export credit') + '</span>' +
+        '<span class="mono">' + UI.money(net) + '</span></div>';
   }
 
   function openForm(bill) {
@@ -34,29 +43,32 @@
     bill = bill || null;
     var defaultMonth = UI.monthKey(new Date());
     var initial = bill || {
-      customer_id: '', billing_month: defaultMonth, rate_per_kwh: 0.15, consumed_kwh: 0, payment_status: 'Unpaid'
+      customer_id: Auth.isAdmin() ? '' : Auth.current().user_id,
+      billing_month: defaultMonth, rate_per_kwh: 0.29, consumed_kwh: 0, payment_status: 'Unpaid'
     };
+    var monthInput = initial.billing_month ? String(initial.billing_month).slice(0, 7) : defaultMonth;
 
     var modal = UI.modal({
       eyebrow: editing ? 'Edit bill' : 'New bill',
       title: editing ? 'Bill #' + bill.bill_id : 'Create a bill',
-      description: 'A bill is issued to one customer for one month. A customer can have only one bill per month (uq_energy_bill_customer_month).',
+      description: 'A bill is issued to one user. Net payable is derived from consumption, rate and that user’s exported energy in the billing month.',
       wide: true,
       body: '<form id="bill-form" novalidate><div class="form-grid">' +
-        UI.field({ formId: 'bf', label: 'Customer', name: 'customer_id', type: 'select', required: true, wide: true,
-          options: customerOptions(initial.customer_id), value: initial.customer_id, placeholder: 'Choose the customer…',
+        UI.field({ formId: 'bf', label: 'Billed to', name: 'customer_id', type: 'select', required: true, wide: true,
+          options: userOptions(), value: initial.customer_id, placeholder: 'Choose the account…',
           hint: 'FK: energy_bill.customer_id → users' }) +
         UI.field({ formId: 'bf', label: 'Billing month', name: 'billing_month', type: 'month', required: true,
-          value: initial.billing_month }) +
+          value: monthInput }) +
         UI.field({ formId: 'bf', label: 'Payment status', name: 'payment_status', type: 'select', required: true,
           options: STATUS_OPTIONS, value: initial.payment_status }) +
         UI.field({ formId: 'bf', label: 'Rate (USD / kWh)', name: 'rate_per_kwh', type: 'number', required: true,
-          min: '0', step: '0.0001', value: initial.rate_per_kwh }) +
+          min: '0.01', step: '0.001', value: initial.rate_per_kwh }) +
         UI.field({ formId: 'bf', label: 'Consumed (kWh)', name: 'consumed_kwh', type: 'number', required: true,
-          min: '0', step: '0.01', value: initial.consumed_kwh }) +
+          min: '0', step: '1', value: initial.consumed_kwh }) +
       '</div>' +
       '<div class="bill-preview"><p class="eyebrow">Live calculation</p><div id="bill-preview-rows">' + previewHtml(initial) + '</div>' +
-      '<p class="bill-preview__note">The amount due is calculated when the bill is shown. It is not stored in energy_bill.</p></div>' +
+      '<p class="bill-preview__note">The bill table stores only the four columns above. Export credit uses ' +
+        DB.EXPORT_TARIFF.toFixed(2) + ' USD per exported kWh from the owner’s sites in that month.</p></div>' +
       '</form>',
       footer: '<button type="button" class="btn" data-cancel>Cancel</button>' +
         '<button type="submit" class="btn btn--primary" form="bill-form">' + (editing ? 'Save changes' : 'Create bill') + '</button>'
@@ -68,7 +80,7 @@
       var values = Object.fromEntries(new FormData(form).entries());
       preview.innerHTML = previewHtml({
         customer_id: Number(values.customer_id) || 0,
-        billing_month: values.billing_month || '',
+        billing_month: (values.billing_month || '') + '-01',
         rate_per_kwh: Number(values.rate_per_kwh) || 0,
         consumed_kwh: Number(values.consumed_kwh) || 0
       });
@@ -85,18 +97,22 @@
       var values = Object.fromEntries(new FormData(form).entries());
       var ok = true;
       if (!values.customer_id) { UI.setError(form, 'customer_id', 'Choose the customer this bill is for.'); ok = false; }
-      if (!/^\d{4}-\d{2}$/.test(values.billing_month || '')) {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(values.billing_month || '')) {
         UI.setError(form, 'billing_month', 'Choose a billing month.'); ok = false;
       } else if (values.customer_id) {
-        var clash = DB.getAll('energy_bill').some(function (other) {
-          return String(other.customer_id) === String(values.customer_id) && other.billing_month === values.billing_month &&
+        var duplicateMonth = DB.getAll('energy_bill').some(function (other) {
+          return String(other.customer_id) === String(values.customer_id) &&
+            String(other.billing_month).slice(0, 7) === values.billing_month &&
             (!editing || other.bill_id !== bill.bill_id);
         });
-        if (clash) { UI.setError(form, 'billing_month', 'This customer already has a bill for that month.'); ok = false; }
+        if (duplicateMonth) {
+          UI.setError(form, 'billing_month', 'This customer already has a bill for that month.');
+          ok = false;
+        }
       }
       var rate = Number(values.rate_per_kwh);
-      if (values.rate_per_kwh === '' || isNaN(rate) || rate < 0) {
-        UI.setError(form, 'rate_per_kwh', 'Rate must be zero or more.'); ok = false;
+      if (values.rate_per_kwh === '' || isNaN(rate) || rate <= 0) {
+        UI.setError(form, 'rate_per_kwh', 'Rate must be above zero.'); ok = false;
       }
       var consumed = Number(values.consumed_kwh);
       if (values.consumed_kwh === '' || isNaN(consumed) || consumed < 0) {
@@ -107,22 +123,22 @@
 
       var payload = {
         customer_id: Number(values.customer_id),
-        billing_month: values.billing_month,
+        billing_month: values.billing_month + '-01',
         rate_per_kwh: rate,
         consumed_kwh: consumed,
         payment_status: values.payment_status
       };
-      UI.save(modal, form, function () {
-        return editing ? DB.update('energy_bill', bill.bill_id, payload) : DB.insert('energy_bill', payload);
-      }, function (saved) {
-        if (editing) {
-          UI.toast('Bill updated.');
-          window.Router.refresh();
-        } else {
-          UI.toast('Bill created for ' + DB.userName(saved.customer_id) + '.');
-          window.Router.navigate('#/billing/' + saved.bill_id);
-        }
-      });
+      if (editing) {
+        DB.update('energy_bill', bill.bill_id, payload);
+        UI.toast('Bill updated.');
+        modal.close();
+        window.Router.refresh();
+      } else {
+        var saved = DB.insert('energy_bill', payload);
+        UI.toast('Bill created for ' + DB.userName(saved.customer_id) + '.');
+        modal.close();
+        window.Router.navigate('#/billing/' + saved.bill_id);
+      }
     });
   }
 
@@ -131,15 +147,14 @@
     UI.confirm({
       eyebrow: 'Delete bill',
       title: 'Delete bill #' + bill.bill_id + '?',
-      message: UI.fmtMonth(bill.billing_month) + ' · ' + window.DB.userName(bill.customer_id) + ' · ' + UI.money(window.DB.billTotal(bill)) + ' due.',
-      detail: 'No other table points to energy_bill, so the bill can be deleted on its own.',
+      message: UI.fmtMonth(bill.billing_month) + ' · ' + window.DB.userName(bill.customer_id) + ' · ' + UI.money(window.DB.billNet(bill)) + ' net payable.',
+      detail: 'energy_bill has no child tables. Deleting the bill does not touch any reading.',
       confirmLabel: 'Delete bill', danger: true
     }).then(function (yes) {
       if (!yes) return;
-      UI.run(window.DB.remove('energy_bill', bill.bill_id), 'Bill deleted.', 'warn', function () {
-        window.Router.navigate('#/billing');
-        window.Router.refresh();
-      });
+      window.DB.remove('energy_bill', bill.bill_id);
+      UI.toast('Bill deleted.', 'warn');
+      window.Router.navigate('#/billing');
     });
   }
 
@@ -153,26 +168,28 @@
       if (monthDiff !== 0) return monthDiff;
       return DB.userName(a.customer_id).localeCompare(DB.userName(b.customer_id));
     });
-    var months = Array.from(new Set(bills.map(function (b) { return b.billing_month; }))).sort().reverse();
+    var months = Array.from(new Set(bills.map(function (b) { return String(b.billing_month).slice(0, 7); }))).sort().reverse();
     if (state.month !== 'all' && months.indexOf(state.month) < 0) state.month = 'all';
 
     var unpaid = bills.filter(function (b) { return b.payment_status !== 'Paid'; });
     var overdue = bills.filter(function (b) { return b.payment_status === 'Overdue'; });
-    var outstanding = unpaid.reduce(function (sum, b) { return sum + DB.billTotal(b); }, 0);
+    var outstanding = unpaid.reduce(function (sum, b) { return sum + DB.billNet(b); }, 0);
 
     var filtered = bills.filter(function (bill) {
-      return (state.month === 'all' || bill.billing_month === state.month) &&
+      return (state.month === 'all' || String(bill.billing_month).slice(0, 7) === state.month) &&
         (state.status === 'all' || bill.payment_status === state.status);
     });
 
     var rows = filtered.map(function (bill) {
-      return '<tr data-bill-row data-month="' + UI.esc(bill.billing_month) + '" data-status="' + UI.esc(bill.payment_status) + '">' +
+      var exportKwh = DB.billExportKwh(bill);
+      return '<tr data-bill-row data-month="' + UI.esc(String(bill.billing_month).slice(0, 7)) + '" data-status="' + UI.esc(bill.payment_status) + '">' +
         '<td class="mono">#' + String(bill.bill_id).padStart(4, '0') + '</td>' +
         (Auth.isCustomer() ? '' : '<td><a class="row-link" href="#/billing/' + bill.bill_id + '">' + UI.esc(DB.userName(bill.customer_id)) + '</a></td>') +
         '<td>' + UI.fmtMonth(bill.billing_month) + '</td>' +
-        '<td class="num">' + UI.num(bill.consumed_kwh, 2) + '</td>' +
-        '<td class="num">$' + Number(bill.rate_per_kwh).toFixed(4) + '</td>' +
-        '<td class="num amount">' + UI.money(DB.billTotal(bill)) + UI.calc('consumed_kwh × rate_per_kwh') + '</td>' +
+        '<td class="num">' + UI.num(bill.consumed_kwh, 1) + '</td>' +
+        '<td class="num">$' + Number(bill.rate_per_kwh).toFixed(3) + '</td>' +
+        '<td class="num">' + UI.num(exportKwh, 1) + UI.calc('exported readings in billing month') + '</td>' +
+        '<td class="num amount">' + UI.money(DB.billNet(bill)) + UI.calc('consumed × rate − export credit') + '</td>' +
         '<td>' + UI.paymentMark(bill.payment_status) + '</td>' +
         '<td class="cell-actions"><a class="btn btn--sm" href="#/billing/' + bill.bill_id + '">Invoice</a>' +
           (Auth.canWrite('billing') ? '<button type="button" class="btn btn--ghost btn--sm" data-edit-bill="' + bill.bill_id + '">Edit</button>' +
@@ -187,8 +204,7 @@
       title: 'Billing',
       description: UI.plural(bills.length, 'bill') + ' on file · ' + UI.money(outstanding) + ' outstanding · ' +
         overdue.length + ' overdue',
-      actions: Auth.canWrite('billing') ? '<button type="button" class="btn" id="mark-overdue">Mark overdue bills</button>' +
-        '<button type="button" class="btn btn--primary" id="new-bill">New bill</button>' : ''
+      actions: Auth.canWrite('billing') ? '<button type="button" class="btn btn--primary" id="new-bill">New bill</button>' : ''
     });
 
     html += '<div class="stat-band stat-band--billing">' +
@@ -211,15 +227,16 @@
     '</div>';
 
     html += '<div class="panel"><div class="table-wrap"><table class="table--ledger">' +
-      '<caption class="sr-only">Bills per customer and month with the calculated amount due</caption>' +
+      '<caption class="sr-only">Bills per user and month with derived net payable</caption>' +
       '<thead><tr><th scope="col">Bill</th>' + (Auth.isCustomer() ? '' : '<th scope="col">Customer</th>') +
       '<th scope="col">Month</th><th scope="col" class="num">Consumed kWh</th><th scope="col" class="num">Rate</th>' +
-      '<th scope="col" class="num">Amount due <span class="calc-mark">calc</span></th>' +
+      '<th scope="col" class="num">Exported kWh <span class="calc-mark">calc</span></th>' +
+      '<th scope="col" class="num">Net payable <span class="calc-mark">calc</span></th>' +
       '<th scope="col">Payment</th><th scope="col"></th></tr></thead>' +
-      '<tbody id="bill-rows">' + (rows || '<tr data-empty><td colspan="8" class="table-empty">No bills match this filter.</td></tr>') + '</tbody>' +
+      '<tbody id="bill-rows">' + (rows || '<tr data-empty><td colspan="9" class="table-empty">No bills match this filter.</td></tr>') + '</tbody>' +
     '</table></div></div>' +
-    '<p class="page-footnote">Amount due = consumed_kwh × rate_per_kwh. It is calculated on screen and not stored in energy_bill. ' +
-      'Open an invoice to print it.</p>';
+    '<p class="page-footnote">Net payable = consumed_kwh × rate_per_kwh − (exported kWh × $' + DB.EXPORT_TARIFF.toFixed(2) +
+      '). Only consumed_kwh, rate_per_kwh, billing_month and payment_status are stored in energy_bill. Open an invoice to print it.</p>';
 
     root.innerHTML = html;
 
@@ -248,27 +265,6 @@
     statusFilter.addEventListener('change', apply);
     if (state.month !== 'all' || state.status !== 'all') apply();
 
-    var overdueBtn = root.querySelector('#mark-overdue');
-    if (overdueBtn) overdueBtn.addEventListener('click', function () {
-      var today = UI.todayISO();
-      UI.confirm({
-        eyebrow: 'Billing',
-        title: 'Mark old unpaid bills as overdue?',
-        message: 'Every Unpaid or Partially Paid bill whose billing month ended more than a month before ' + UI.fmtDate(today) + ' becomes Overdue.',
-        detail: 'This calls the database procedure pr_mark_overdue_bills through fn_mark_overdue_bills(\'' + today + '\').',
-        confirmLabel: 'Mark overdue'
-      }).then(function (yes) {
-        if (!yes) return;
-        overdueBtn.disabled = true;
-        UI.run(DB.rpc('fn_mark_overdue_bills', { p_as_of: today }).then(function (count) {
-          return DB.reloadTable('energy_bill').then(function () { return count; });
-        }), null, null, function (count) {
-          UI.toast(count ? UI.plural(count, 'bill') + ' marked Overdue by pr_mark_overdue_bills.' : 'No bills needed to be marked Overdue.');
-          window.Router.refresh();
-        }).then(function () { overdueBtn.disabled = false; });
-      });
-    });
-
     var newBtn = root.querySelector('#new-bill');
     if (newBtn) newBtn.addEventListener('click', function () { openForm(null); });
     Array.prototype.forEach.call(root.querySelectorAll('[data-edit-bill]'), function (button) {
@@ -294,13 +290,17 @@
     }
 
     var user = DB.getById('users', bill.customer_id);
-    var net = DB.billTotal(bill);
+    var usage = DB.billUsageCharge(bill);
+    var exportKwh = DB.billExportKwh(bill);
+    var credit = DB.billExportCredit(bill);
+    var net = DB.billNet(bill);
+    var carry = DB.billCreditBalance(bill);
 
     var html = UI.pageHead({
       num: '07',
       section: 'Invoice',
       title: 'Bill #' + String(bill.bill_id).padStart(4, '0'),
-      description: UI.fmtMonth(bill.billing_month) + ' · ' + DB.userName(bill.customer_id) + ' · ' + UI.money(net) + ' due',
+      description: UI.fmtMonth(bill.billing_month) + ' · ' + DB.userName(bill.customer_id) + ' · ' + UI.money(net) + ' net payable',
       actions: '<button type="button" class="btn btn--primary" id="print-invoice">Print invoice</button>' +
         (Auth.canWrite('billing') ? '<button type="button" class="btn" id="edit-invoice">Edit bill</button>' : '') +
         '<a class="btn" href="#/billing">Back to billing</a>'
@@ -315,35 +315,42 @@
             '<circle cx="17" cy="17" r="2" fill="currentColor"/>' +
             '<path d="M17 2v5M17 27v5M2 17h5M27 17h5M6.4 6.4l3.5 3.5M24.1 24.1l3.5 3.5M27.6 6.4l-3.5 3.5M9.9 24.1l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.1"/>' +
           '</svg>' +
-          '<div><p class="invoice__company">Renewable Energy Management System</p>' +
-            '<p class="invoice__tiny">Renewable Energy Management System<br>CMPE 344 course project</p></div>' +
+          '<div><p class="invoice__company">Sunfield Energy Co-op</p>' +
+            '<p class="invoice__tiny">28 Griva Digeni Avenue, Nicosia 1066, Cyprus<br>Operations console · demo dataset</p></div>' +
         '</div>' +
         '<div class="invoice__identity"><p class="eyebrow">Invoice</p><h2>#' + String(bill.bill_id).padStart(4, '0') + '</h2>' +
           '<p class="invoice__tiny">Issued ' + UI.fmtDate(UI.todayISO()) + '</p></div>' +
       '</header>' +
       '<div class="invoice__parties">' +
         '<div><h3>Billed to</h3><p class="invoice__party">' + UI.esc(user ? user.first_name + ' ' + user.last_name : 'Unknown user') + '</p>' +
-          '<p class="invoice__tiny">' + UI.esc(user ? user.email : '') + '<br>' + UI.esc(user && user.phone_no ? user.phone_no : '') + '</p></div>' +
+          '<p class="invoice__tiny">' + UI.esc(user ? user.email : '') + '<br>' + UI.esc(user ? user.phone_no : '') + '</p></div>' +
         '<div><h3>Billing period</h3><p class="invoice__party">' + UI.fmtMonth(bill.billing_month) + '</p>' +
-          '<p class="invoice__tiny">customer_id ' + bill.customer_id + '<br>Status ' + UI.paymentMark(bill.payment_status) + '</p></div>' +
+          '<p class="invoice__tiny">Account customer_id ' + bill.customer_id + '<br>Status ' + UI.paymentMark(bill.payment_status) + '</p></div>' +
       '</div>' +
       '<table class="invoice__lines">' +
         '<caption class="sr-only">Invoice line items</caption>' +
         '<thead><tr><th scope="col">Description</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th></tr></thead>' +
         '<tbody>' +
           '<tr><td>Electricity consumption <span class="cell-note">energy_bill.consumed_kwh</span></td>' +
-            '<td class="num">' + UI.num(bill.consumed_kwh, 2) + ' kWh</td>' +
-            '<td class="num">$' + Number(bill.rate_per_kwh).toFixed(4) + ' / kWh</td>' +
-            '<td class="num">' + UI.money(net) + '</td></tr>' +
+            '<td class="num">' + UI.num(bill.consumed_kwh, 1) + ' kWh</td>' +
+            '<td class="num">$' + Number(bill.rate_per_kwh).toFixed(3) + ' / kWh</td>' +
+            '<td class="num">' + UI.money(usage) + '</td></tr>' +
+          '<tr><td>Feed-in export credit <span class="cell-note">exported readings, billing month</span></td>' +
+            '<td class="num">' + UI.num(exportKwh, 1) + ' kWh</td>' +
+            '<td class="num">$' + DB.EXPORT_TARIFF.toFixed(2) + ' / kWh</td>' +
+            '<td class="num">−' + UI.money(credit) + '</td></tr>' +
         '</tbody>' +
         '<tfoot>' +
-          '<tr class="invoice__net"><td colspan="3">Amount due ' + UI.calc('consumed_kwh × rate_per_kwh') + '</td>' +
+          '<tr><td colspan="3">Consumption charge</td><td class="num">' + UI.money(usage) + '</td></tr>' +
+          '<tr><td colspan="3">Export credit</td><td class="num">−' + UI.money(credit) + '</td></tr>' +
+          '<tr class="invoice__net"><td colspan="3">Net payable ' + UI.calc('consumed_kwh × rate − export credit') + '</td>' +
             '<td class="num">' + UI.money(net) + '</td></tr>' +
+          (carry > 0 ? '<tr><td colspan="3">Credit carried forward</td><td class="num">' + UI.money(carry) + '</td></tr>' : '') +
         '</tfoot>' +
       '</table>' +
       '<footer class="invoice__foot">' +
-        '<p>The amount due is calculated when the invoice is shown and is not stored. Payment status is kept in energy_bill.payment_status.</p>' +
-        '<p class="invoice__tiny">Course project invoice · generated from the energy_bill table · not a tax document.</p>' +
+        '<p>Net payable is calculated at read time and is never stored. Payment status is the only bill state kept in the database.</p>' +
+        '<p class="invoice__tiny">Demo invoice · generated from local browser data · not a tax document.</p>' +
       '</footer>' +
     '</article>';
 
