@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign in · Renewable Energy Management System</title>
-  <meta name="description" content="Renewable energy operations console — CMPE 344 database project demo.">
+  <title>Sign in · Sunfield Energy Co-op</title>
+  <meta name="description" content="Renewable energy field logbook — CMPE 344 database project demo.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f2a23'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23d99a63' stroke-width='1.5'/%3E%3Cpath d='M16 4v4M16 24v4M4 16h4M24 16h4' stroke='%23d99a63' stroke-width='1.3'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,93 +13,174 @@
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/logbook.css">
 </head>
 <body class="login-page">
-  <main class="login-shell">
-    <section class="login-aside" aria-label="About this console">
-      <header class="login-brand">
-        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-          <circle cx="16" cy="16" r="5.8" fill="none" stroke="currentColor" stroke-width="1.2"/>
-          <circle cx="16" cy="16" r="1.8" fill="currentColor"/>
-          <path d="M16 2.5v4M16 25.5v4M2.5 16h4M25.5 16h4M6.5 6.5l2.9 2.9M22.6 22.6l2.9 2.9M25.5 6.5l-2.9 2.9M9.4 22.6l-2.9 2.9" fill="none" stroke="currentColor" stroke-width="1"/>
-        </svg>
-        <span><strong>Renewable Energy</strong><small>Management System · operations</small></span>
-      </header>
+  <main class="logbook">
+    <section class="logbook__scene" aria-label="Line drawing of a renewable energy site">
+      <svg class="site-scene" viewBox="0 0 1000 760" preserveAspectRatio="xMidYMax slice" fill="none" role="img" aria-label="A half-risen sun over the horizon, a wind turbine, rows of solar panels and electricity pylons with sagging power lines.">
+        <!-- horizon and field lines -->
+        <g style="--d:.04s">
+          <path class="draw" pathLength="1" d="M-24 524 C 104 520 212 528 334 523 S 544 519 664 524 S 870 521 1026 524"/>
+          <path class="draw" pathLength="1" d="M-14 612 C 148 606 322 617 506 611 S 800 607 1016 614"/>
+          <path class="draw" pathLength="1" d="M34 696 C 202 688 418 694 624 689 S 884 686 1018 691"/>
+        </g>
 
-      <div class="login-aside__body">
-        <p class="eyebrow">CMPE 344 / database project</p>
-        <h1>Operations<br>console</h1>
-        <p class="login-aside__intro">Sites, generation units, readings, maintenance, alerts and billing,
-          read live from the project’s Supabase database.</p>
+        <!-- half-risen sun -->
+        <g class="sun" style="--d:.22s">
+          <path class="draw" pathLength="1" d="M596 524 A66 66 0 0 1 728 524"/>
+          <path class="draw" pathLength="1" d="M662 438 L661 414"/>
+          <path class="draw" pathLength="1" d="M609 450 L594 434"/>
+          <path class="draw" pathLength="1" d="M715 449 L730 433"/>
+          <path class="draw" pathLength="1" d="M586 480 L562 474"/>
+          <path class="draw" pathLength="1" d="M738 480 L762 473"/>
+        </g>
 
-        <dl class="login-counts">
-          <div><dt>Sites</dt><dd class="mono" data-count="energy_site">—</dd></div>
-          <div><dt>Generation units</dt><dd class="mono" data-count="generation_unit">—</dd></div>
-          <div><dt>Readings</dt><dd class="mono" data-count="energy_reading">—</dd></div>
-          <div><dt>Open alerts</dt><dd class="mono" data-count="open_alerts">—</dd></div>
-        </dl>
+        <!-- turbine tower -->
+        <g style="--d:.36s">
+          <path class="draw" pathLength="1" d="M222 558 C 224 462 227 362 229 268"/>
+          <path class="draw" pathLength="1" d="M240 558 C 238 464 236 362 233 268"/>
+          <path class="draw" pathLength="1" d="M212 558 C 224 555 238 555 250 558"/>
+          <path class="draw" pathLength="1" d="M228 558 C 228 544 228 536 229 527 C 229 522 233 522 233 527 L233 558"/>
+        </g>
+
+        <!-- slow rotor -->
+        <g class="rotor" style="--d:.52s">
+          <g transform="rotate(0 231 264)">
+            <path class="draw" pathLength="1" d="M231 264 C 228 218 225 169 228 128 L231 118 L235 128 C 238 171 234 219 231 264"/>
+          </g>
+          <g transform="rotate(120 231 264)">
+            <path class="draw" pathLength="1" d="M231 264 C 228 218 225 169 228 128 L231 118 L235 128 C 238 171 234 219 231 264"/>
+          </g>
+          <g transform="rotate(240 231 264)">
+            <path class="draw" pathLength="1" d="M231 264 C 228 218 225 169 228 128 L231 118 L235 128 C 238 171 234 219 231 264"/>
+          </g>
+          <circle class="draw" pathLength="1" cx="231" cy="264" r="6"/>
+        </g>
+
+        <!-- solar array, back row -->
+        <g style="--d:.68s">
+          <path class="draw" pathLength="1" d="M372 628 L468 628 L479 590 L381 590 Z"/>
+          <path class="draw" pathLength="1" d="M404 590 L398 628"/>
+          <path class="draw" pathLength="1" d="M441 590 L440 628"/>
+          <path class="draw" pathLength="1" d="M376 609 L473 609"/>
+          <path class="draw" pathLength="1" d="M386 628 L384 644"/>
+          <path class="draw" pathLength="1" d="M454 628 L456 644"/>
+        </g>
+
+        <!-- solar array, front row -->
+        <g style="--d:.8s">
+          <path class="draw" pathLength="1" d="M326 692 L456 692 L472 640 L350 640 Z"/>
+          <path class="draw" pathLength="1" d="M390 640 L367 692"/>
+          <path class="draw" pathLength="1" d="M431 640 L407 692"/>
+          <path class="draw" pathLength="1" d="M338 666 L464 666"/>
+          <path class="draw" pathLength="1" d="M334 692 L333 708"/>
+          <path class="draw" pathLength="1" d="M448 692 L449 708"/>
+          <path class="draw" pathLength="1" d="M486 692 L616 692 L632 640 L510 640 Z"/>
+          <path class="draw" pathLength="1" d="M551 640 L528 692"/>
+          <path class="draw" pathLength="1" d="M591 640 L568 692"/>
+          <path class="draw" pathLength="1" d="M499 666 L624 666"/>
+          <path class="draw" pathLength="1" d="M494 692 L493 708"/>
+          <path class="draw" pathLength="1" d="M608 692 L609 708"/>
+        </g>
+
+        <!-- pylons -->
+        <g style="--d:.94s">
+          <path class="draw" pathLength="1" d="M812 646 C 815 560 820 440 824 328"/>
+          <path class="draw" pathLength="1" d="M837 646 C 834 560 828 440 824 328"/>
+          <path class="draw" pathLength="1" d="M792 382 L856 382"/>
+          <path class="draw" pathLength="1" d="M800 416 L848 416"/>
+          <path class="draw" pathLength="1" d="M808 354 L840 354"/>
+          <path class="draw" pathLength="1" d="M813 566 L833 520"/>
+          <path class="draw" pathLength="1" d="M836 566 L816 520"/>
+          <path class="draw" pathLength="1" d="M816 508 L831 470"/>
+          <path class="draw" pathLength="1" d="M832 508 L817 470"/>
+          <path class="draw" pathLength="1" d="M819 456 L828 426"/>
+          <path class="draw" pathLength="1" d="M806 646 L844 646"/>
+          <path class="draw" pathLength="1" d="M952 648 C 955 575 958 465 962 356"/>
+          <path class="draw" pathLength="1" d="M973 648 C 970 575 966 465 962 356"/>
+          <path class="draw" pathLength="1" d="M934 406 L990 406"/>
+          <path class="draw" pathLength="1" d="M940 438 L984 438"/>
+          <path class="draw" pathLength="1" d="M954 580 L970 540"/>
+          <path class="draw" pathLength="1" d="M972 580 L956 540"/>
+          <path class="draw" pathLength="1" d="M957 528 L968 496"/>
+          <path class="draw" pathLength="1" d="M969 528 L958 496"/>
+          <path class="draw" pathLength="1" d="M947 648 L978 648"/>
+        </g>
+
+        <!-- sagging power lines to the edges -->
+        <g style="--d:1.06s">
+          <path class="draw" pathLength="1" d="M-20 404 C 220 502 600 466 792 382"/>
+          <path class="draw" pathLength="1" d="M792 382 C 850 460 900 452 934 406"/>
+          <path class="draw" pathLength="1" d="M856 382 C 900 436 960 452 990 406"/>
+          <path class="draw" pathLength="1" d="M824 332 C 870 392 920 400 962 358"/>
+          <path class="draw" pathLength="1" d="M990 406 C 1004 414 1014 428 1030 440"/>
+          <path class="draw" pathLength="1" d="M962 358 C 988 392 1010 402 1036 394"/>
+        </g>
+
+        <!-- hand-drawn grass ticks -->
+        <g style="--d:1.14s">
+          <path class="draw" pathLength="1" d="M60 690 l4 -9 M80 696 l3 -7 M102 692 l4 -8 M128 700 l3 -7 M148 694 l4 -9 M176 701 l3 -6 M734 700 l4 -8 M754 693 l3 -7 M782 702 l4 -9 M878 698 l3 -6 M902 692 l4 -8 M930 700 l3 -7 M984 696 l4 -9"/>
+        </g>
+      </svg>
+
+      <div class="logbook__scene-foot mono">
+        <span>Kyrenia Ridge · 35.3364, 33.3192</span>
+        <span class="logbook__status" data-storage-badge>CONNECTING…</span>
       </div>
-
-      <footer class="login-aside__foot">
-        <span>Renewable Energy Management System</span>
-        <span class="mono" data-storage-badge>CONNECTING…</span>
-      </footer>
     </section>
 
-    <section class="login-panel">
-      <div class="login-panel__inner">
-        <p class="eyebrow">Sign in</p>
-        <h2>Open the console</h2>
-        <p class="login-panel__lede">Passwords are checked with bcrypt against the
-          <span class="mono">password_hash</span> column of the <span class="mono">users</span> table.</p>
+    <section class="logbook__desk" aria-label="Sign in">
+      <aside class="pencil-note" aria-labelledby="demo-heading">
+        <p class="pencil-note__head" id="demo-heading">Demo accounts</p>
+        <ul>
+          <li>
+            <span>admin · admin_laura / sun-admin</span>
+            <button type="button" class="pencil-note__use" data-demo-user="admin_laura" data-demo-pass="sun-admin">use</button>
+          </li>
+          <li>
+            <span>technician · tech_james / sun-tech</span>
+            <button type="button" class="pencil-note__use" data-demo-user="tech_james" data-demo-pass="sun-tech">use</button>
+          </li>
+          <li>
+            <span>customer · cust_nina / sun-cust</span>
+            <button type="button" class="pencil-note__use" data-demo-user="cust_nina" data-demo-pass="sun-cust">use</button>
+          </li>
+        </ul>
+        <p class="pencil-note__foot">one per group · use fills the sheet</p>
+      </aside>
 
-        <form id="login-form" class="login-form" novalidate>
-          <p class="form-alert" data-login-error role="alert" hidden></p>
-          <div class="field">
+      <article class="log-sheet">
+        <div class="log-sheet__meta mono">
+          <span>Station ref. RE-344</span>
+          <span data-login-date>Tue 22 Dec 2026, log opened</span>
+        </div>
+
+        <h1 class="log-sheet__title">Sunfield Energy Co-op</h1>
+        <div class="log-sheet__rule" aria-hidden="true"></div>
+
+        <form id="login-form" class="log-form" novalidate>
+          <div class="log-field">
             <label for="username">Username</label>
             <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-            <p class="field__error" data-error-for="username" role="alert"></p>
           </div>
-          <div class="field">
+          <div class="log-field">
             <label for="password">Password</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
-            <p class="field__error" data-error-for="password" role="alert"></p>
           </div>
-          <button class="btn btn--primary btn--block" type="submit" data-login-submit>Sign in</button>
+          <p class="log-form__error" id="login-error" data-login-error role="alert" hidden></p>
+          <button class="log-submit" type="submit" data-login-submit>Sign in</button>
         </form>
 
-        <section class="demo-accounts" aria-labelledby="demo-heading">
-          <div class="demo-accounts__head">
-            <h3 id="demo-heading">Demo accounts</h3>
-            <span>one per user group</span>
-          </div>
-          <p class="demo-accounts__hint">Click a row to fill the form. These passwords are set by interface_setup.sql.</p>
-          <button type="button" class="demo-account" data-demo-user="admin_laura" data-demo-pass="admin123">
-            <span><strong>Administrator</strong><span>Laura Bennett · admin_laura</span></span>
-            <span class="mono">admin123</span>
-          </button>
-          <button type="button" class="demo-account" data-demo-user="tech_james" data-demo-pass="tech123">
-            <span><strong>Technician</strong><span>James Carter · tech_james</span></span>
-            <span class="mono">tech123</span>
-          </button>
-          <button type="button" class="demo-account" data-demo-user="owner_marco" data-demo-pass="owner123">
-            <span><strong>Site owner</strong><span>Marco Rossi · owner_marco</span></span>
-            <span class="mono">owner123</span>
-          </button>
-          <button type="button" class="demo-account" data-demo-user="cust_nina" data-demo-pass="customer123">
-            <span><strong>Customer</strong><span>Nina Schmidt · cust_nina</span></span>
-            <span class="mono">customer123</span>
-          </button>
-        </section>
-
-        <p class="login-panel__foot">Course project. All people and energy data are fictional.</p>
-      </div>
+        <p class="log-sheet__foot" data-storage-note>Demo only. No real accounts or energy data.
+          Edits stay in this browser’s <span class="mono">localStorage</span> until Supabase is configured.</p>
+      </article>
     </section>
   </main>
 
   <script src="js/supabase-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
+  <script src="js/seed.js"></script>
   <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
   <script>
@@ -112,20 +193,28 @@
       var password = document.getElementById('password');
       var submit = form.querySelector('[data-login-submit]');
       var badge = document.querySelector('[data-storage-badge]');
+      var storageNote = document.querySelector('[data-storage-note]');
+      var dateLine = document.querySelector('[data-login-date]');
 
       submit.disabled = true;
       submit.textContent = 'Connecting…';
 
+      try {
+        var today = new Intl.DateTimeFormat('en-GB', {
+          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        }).format(new Date());
+        dateLine.textContent = today + ', log opened';
+      } catch (err) {
+        dateLine.textContent = 'Log opened';
+      }
+
       function clearErrors() {
         error.hidden = true;
         error.textContent = '';
-        Array.prototype.forEach.call(form.querySelectorAll('.field__error'), function (el) {
-          el.textContent = '';
-          el.classList.remove('is-visible');
-        });
         Array.prototype.forEach.call(form.querySelectorAll('input'), function (el) {
           el.classList.remove('is-invalid');
           el.removeAttribute('aria-invalid');
+          el.removeAttribute('aria-describedby');
         });
       }
 
@@ -135,41 +224,30 @@
         if (field) {
           field.classList.add('is-invalid');
           field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-describedby', 'login-error');
           field.focus();
         }
       }
 
       function applyStorageStatus(status) {
-        if (status.connected) {
-          badge.textContent = 'SUPABASE · CONNECTED';
-          return;
+        if (status.mode === 'supabase') {
+          badge.textContent = 'SUPABASE DATASET';
+          storageNote.innerHTML = 'Demo only. The shared dataset is stored in Supabase; edits are visible to everyone using this project.';
+        } else if (status.error) {
+          badge.textContent = 'LOCAL FALLBACK';
+          storageNote.innerHTML = 'Supabase could not be reached, so edits stay in this browser’s <span class="mono">localStorage</span>.';
+        } else {
+          badge.textContent = 'LOCAL DEMO DATA';
+          storageNote.innerHTML = 'Demo only. Supabase credentials are not configured, so edits stay in this browser’s <span class="mono">localStorage</span>.';
         }
-        badge.textContent = status.configured ? 'DATABASE UNREACHABLE' : 'DATABASE NOT SET UP';
-        showError(status.error);
-      }
-
-      function showCounts() {
-        var counts = {
-          energy_site: window.DB.getAll('energy_site').length,
-          generation_unit: window.DB.getAll('generation_unit').length,
-          energy_reading: window.DB.getAll('energy_reading').length,
-          open_alerts: window.DB.getAll('system_alert').filter(function (a) { return !a.is_resolved; }).length
-        };
-        Array.prototype.forEach.call(document.querySelectorAll('[data-count]'), function (el) {
-          el.textContent = counts[el.getAttribute('data-count')];
-        });
       }
 
       function start(status) {
         applyStorageStatus(status);
-        if (!status.connected) {
-          submit.textContent = 'Database not available';
-          return;
-        }
         submit.disabled = false;
         submit.textContent = 'Sign in';
-        showCounts();
 
+        // Already signed in? Go straight to the shell.
         if (window.Auth.current()) {
           window.location.replace('app.html#/overview');
           return;
@@ -182,13 +260,25 @@
           var p = password.value;
           if (!u) { showError('Enter your username.', username); return; }
           if (!p) { showError('Enter your password.', password); return; }
+          if (!window.Auth.canHash()) {
+            showError(window.Auth.CRYPTO_MESSAGE, password);
+            return;
+          }
+
           submit.disabled = true;
           submit.textContent = 'Checking…';
           window.Auth.login(u, p).then(function (result) {
+            if (result.error) {
+              submit.disabled = false;
+              submit.textContent = 'Sign in';
+              showError(result.error, password);
+              return;
+            }
+            window.location.href = 'app.html#/overview';
+          }).catch(function () {
             submit.disabled = false;
             submit.textContent = 'Sign in';
-            if (result.error) { showError(result.error, password); return; }
-            window.location.href = 'app.html#/overview';
+            showError("Sign-in couldn't be checked here. Try again over localhost or https.", password);
           });
         });
 
@@ -197,12 +287,15 @@
             username.value = button.getAttribute('data-demo-user');
             password.value = button.getAttribute('data-demo-pass');
             clearErrors();
-            username.focus();
+            password.focus();
           });
         });
       }
 
-      window.DB.init().then(start);
+      window.DB.init().then(start).catch(function (err) {
+        console.error('Data layer failed to initialise; using the local cache.', err);
+        start(window.DB.status());
+      });
     })();
   </script>
 </body>
