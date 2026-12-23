@@ -1,3 +1,4 @@
+/* router.js — hash routing and the JavaScript-side access guard. */
 (function () {
   'use strict';
 
@@ -59,9 +60,19 @@
       '</div></div>';
   }
 
+  function lastUpdatedStamp() {
+    var db = window.DB || {};
+    if (typeof db.meta === 'function') {
+      var meta = db.meta();
+      if (meta && meta.updatedAt) return meta.updatedAt;
+    }
+    if (typeof db.loadedAt === 'function') return db.loadedAt();
+    return null;
+  }
+
   function render() {
     var route = parseHash();
-    var page = pages[route.page];
+    var page = (window.Pages || pages)[route.page];
     var user = window.Auth.current();
 
     if (!user) {
@@ -69,26 +80,29 @@
       return;
     }
 
+    if (window.setBackdrop) window.setBackdrop(route.page);
     hideNav();
 
     if (!page) {
       renderNotice('Page not found', 'That page does not exist in this console.',
         '<a class="btn" href="#/overview">Back to overview</a>');
-      document.title = 'Not found · Renewable Energy';
+      document.title = 'Not found · Sunfield';
       return;
     }
 
+    // JS guard: the nav is hidden for inaccessible pages, and the route is
+    // also blocked here so a typed URL cannot bypass the access matrix.
     if (!window.Auth.canAccess(route.page)) {
       renderNotice('You do not have access to this page',
         'Your group, ' + window.Auth.roleLabel().toLowerCase() + ', is not permitted to open ' +
         (TITLES[route.page] || route.page) + '. Try one of the pages in the sidebar.',
         '<a class="btn" href="#/overview">Back to overview</a>');
       setActiveNav('');
-      document.title = 'Access denied · Renewable Energy';
+      document.title = 'Access denied · Sunfield';
       return;
     }
 
-    document.title = (TITLES[route.page] || 'Console') + ' · Renewable Energy';
+    document.title = (TITLES[route.page] || 'Console') + ' · Sunfield';
     setActiveNav(route.page);
 
     try {
@@ -97,12 +111,13 @@
       page.render(mount, { id: route.id, query: route.query, page: route.page });
     } catch (err) {
       console.error(err);
-      renderNotice('This page could not be drawn', 'An unexpected error stopped the page. Nothing was changed in the database.',
+      renderNotice('This page could not be drawn', 'An unexpected error stopped the page. The demo data has not been changed.',
         '<button type="button" class="btn" onclick="location.reload()">Reload</button>');
     }
 
+    var stamp = lastUpdatedStamp();
     Array.prototype.forEach.call(document.querySelectorAll('[data-last-updated]'), function (el) {
-      el.textContent = window.UI.fmtDateTime(window.DB.loadedAt());
+      el.textContent = stamp ? window.UI.fmtDateTime(stamp) : '—';
     });
     window.scrollTo(0, 0);
   }
@@ -127,8 +142,11 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
-    window.DB.init().then(function (status) {
-      if (!status.connected) { window.location.replace('index.html'); return; }
+    // Wait for the Supabase/local cache to load before the first route renders.
+    window.DB.init().then(function () {
+      window.Router.start();
+    }).catch(function (err) {
+      console.error('Data layer failed to initialise; starting with local cache.', err);
       window.Router.start();
     });
   });
