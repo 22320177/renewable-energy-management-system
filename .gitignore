@@ -1,11 +1,11 @@
 # Local environment values — never commit these.
-.env.local
-.env.*.local
+#.env.local
+#.env.*.local
 
 # Generated browser config. The anon key is public, but keep generated files
 # out of the repository so deployment always regenerates them from env vars.
-js/supabase-config.js
+#js/supabase-config.js
 
 # Editor and OS noise
-.DS_Store
-Thumbs.db
+#.DS_Store
+#Thumbs.db
