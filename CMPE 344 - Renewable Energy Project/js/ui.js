@@ -1,3 +1,4 @@
+/* ui.js — formatting, shared markup and small interaction helpers. */
 (function () {
   'use strict';
 
@@ -53,11 +54,11 @@
   var SOURCES = ['Solar', 'Wind', 'Hydro', 'Geothermal', 'Biomass'];
 
   var ACCESS_LEVELS = {
-    5: 'Administrator — full access',
-    4: 'Technician — operations',
-    3: 'Technician — operations',
-    2: 'Site owner — own sites, read only',
-    1: 'Customer — own bills, read only'
+    5: { label: 'Administrator', desc: 'Administrator — full access', tone: 'warn' },
+    4: { label: 'Operations lead', desc: 'Technician — operations', tone: 'neutral' },
+    3: { label: 'Technician', desc: 'Technician — operations', tone: 'neutral' },
+    2: { label: 'Site owner', desc: 'Site owner — own sites, read only', tone: 'neutral' },
+    1: { label: 'Customer', desc: 'Customer — own bills, read only', tone: 'neutral' }
   };
 
   function optionsOf(map) {
@@ -76,7 +77,8 @@
     PAYMENT_STATUS_OPTIONS: optionsOf(PAYMENT_STATUS),
     SEVERITY_OPTIONS: optionsOf(SEVERITY),
     SOURCE_OPTIONS: SOURCES.map(function (s) { return { value: s, label: s }; }),
-    ACCESS_OPTIONS: [5, 4, 3, 2, 1].map(function (n) { return { value: n, label: n + ' · ' + ACCESS_LEVELS[n] }; }),
+    sourceOptions: SOURCES.map(function (s) { return { value: s, label: s }; }),
+    ACCESS_OPTIONS: [5, 4, 3, 2, 1].map(function (n) { return { value: n, label: n + ' · ' + ACCESS_LEVELS[n].desc }; }),
 
     num: function (value, digits) {
       if (value == null || isNaN(Number(value))) return '—';
@@ -110,7 +112,7 @@
       return String(value || '').slice(11, 16) || '—';
     },
     fmtMonth: function (key) {
-      var match = String(key || '').match(/^(\d{4})-(\d{2})$/);
+      var match = String(key || '').match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
       if (!match) return String(key || '—');
       return MONTHS_LONG[Number(match[2]) - 1] + ' ' + match[1];
     },
@@ -137,8 +139,20 @@
     sourceLabel: function (value) {
       return String(value || '').charAt(0).toUpperCase() + String(value || '').slice(1);
     },
+    sourceKey: function (value) {
+      return String(value || '').toLowerCase();
+    },
     sourceClass: function (value) {
       return 'source-tag source-tag--' + String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+    },
+    accessLevelLabel: function (level) {
+      var meta = ACCESS_LEVELS[Number(level)];
+      return meta ? meta.label : (level == null || level === '' ? 'No group' : 'Level ' + level);
+    },
+    accessLevelTag: function (level) {
+      var meta = ACCESS_LEVELS[Number(level)];
+      var label = 'L' + Number(level) + ' · ' + (meta ? meta.label : 'Unknown');
+      return UI.tag(label, meta ? meta.tone : 'neutral');
     },
 
     dot: function (tone, label) {
